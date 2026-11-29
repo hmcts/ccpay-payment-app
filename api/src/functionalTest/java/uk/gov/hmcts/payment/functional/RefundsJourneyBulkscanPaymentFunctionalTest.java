@@ -374,7 +374,7 @@ public class RefundsJourneyBulkscanPaymentFunctionalTest {
                         assertThat(paymentDto.getPaymentGroupReference()).isEqualTo(paymentGroupFeeDto.getPaymentGroupReference());
                     });
 
-                // create bulkscan payment1 record 250.00
+                // create bulkscan payment2 record 63.00
                 BulkScanPayment bulkScanPayment2 = BulkScanPayment.createPaymentRequestWith()
                     .amount(new BigDecimal("63"))
                     .bankGiroCreditSlipNumber(Integer.valueOf("5"))
