@@ -91,13 +91,7 @@ public class ServiceRequestController {
     private static final Logger LOG = LoggerFactory.getLogger(ServiceRequestController.class);
     private static final String FAILED = "failed";
     private static final String AUTO_CANCELLATION_REASON = "Auto-Cancelled by Service";
-    // Deliberately loose (<year>-<digits>). The PAY-9031 spec says \d{4}-\d{11}, but PaymentReference.getNext
-    // has generated several lengths after the year (see its git history):
-    //   Jan 2018 - Feb 2018: 8 digits, then briefly 10 digits
-    //   Feb 2018 - Aug 2019: 11 digits (time in ms / 100)
-    //   Aug 2019 - May 2024: 13 digits (time in ms / 100 + 2 random digits)
-    //   May 2024 onwards:    13 digits (payment_reference_seq, starting at 1750000000000)
-    // A four-digit year, a dash and digits. A constant String as well as a Pattern, so that Swagger can document it.
+
     private static final String SERVICE_REQUEST_REFERENCE_REGEX = "^\\d{4}-\\d+$";
     private static final Pattern SERVICE_REQUEST_REFERENCE_PATTERN = Pattern.compile(SERVICE_REQUEST_REFERENCE_REGEX);
 
@@ -235,17 +229,14 @@ public class ServiceRequestController {
     }
 
 
-    private ResponseEntity createPbaPaymentForServiceRequest(String serviceRequestReference,
-                                                            ServiceRequestPaymentDto serviceRequestPaymentDto) throws CheckDigitException, JsonProcessingException {
+    ResponseEntity createPbaPaymentForServiceRequest(String serviceRequestReference,
+                                                     ServiceRequestPaymentDto serviceRequestPaymentDto) throws CheckDigitException, JsonProcessingException {
         // PBA Payment
         val objectMapper = new ObjectMapper();
         ServiceRequestPaymentBo serviceRequestPaymentBo = null;
         ResponseEntity responseEntity;
         String responseJson;
         String idempotencyKey = serviceRequestPaymentDto.getIdempotencyKey();
-
-
-        // TODO note that original exceptions thrown here would go to RestErrorHandler and idempotency record not updated. Was this intentional?
 
         try {
             serviceRequestPaymentBo = serviceRequestDomainService.addPayments(serviceRequestReference, serviceRequestPaymentDto);
@@ -272,19 +263,8 @@ public class ServiceRequestController {
             LOG.error("PBA-CID={}, serviceRequestReference={}, ServiceRequestCancellationException: {}", idempotencyKey, serviceRequestReference, ex.getMessage());
             responseEntity = new ResponseEntity<>(ex.getMessage(), HttpStatus.CONFLICT);
             responseJson = ex.getMessage();
-        } catch (ServiceRequestReferenceNotFoundException ex) {
-            // Rethrow, let the generic handler deal with it, and don't complete the idempotency record.
-            // was that the intention of the original code?
-            // TODO check this
+        } catch (ServiceRequestReferenceNotFoundException|ServiceRequestExceptionForNoAmountDue|ServiceRequestExceptionForNoMatchingAmount ex) {
             throw(ex);
-        } catch (ServiceRequestExceptionForNoAmountDue ex) {
-            LOG.error("PBA-CID={}, serviceRequestReference={}, ServiceRequestExceptionForNoAmountDue: {}", idempotencyKey, serviceRequestReference, ex.getMessage());
-            responseEntity = new ResponseEntity<>(ex.getMessage(), HttpStatus.PRECONDITION_FAILED);
-            responseJson = ex.getMessage();
-        } catch (ServiceRequestExceptionForNoMatchingAmount ex) {
-            LOG.error("PBA-CID={}, serviceRequestReference={}, ServiceRequestExceptionForNoMatchingAmount: {}", idempotencyKey, serviceRequestReference, ex.getMessage());
-            responseEntity = new ResponseEntity<>(ex.getMessage(), HttpStatus.EXPECTATION_FAILED);
-            responseJson = ex.getMessage();
         } catch (Exception ex) {
             LOG.error("PBA-CID={}, serviceRequestReference={}, Exception from Liberata for PBA payment {}", idempotencyKey, serviceRequestReference, ex);
             responseEntity = new ResponseEntity<>(ex.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
@@ -312,10 +292,7 @@ public class ServiceRequestController {
                     return conflictResponse;
                 }
                 int responseCode = idempotencyKeys.getResponseCode();
-                if (responseCode >= 500
-                    || responseCode == HttpStatus.CONFLICT.value()
-                    || responseCode == HttpStatus.PRECONDITION_FAILED.value()
-                    || responseCode == HttpStatus.EXPECTATION_FAILED.value()) {
+                if (responseCode >= 500 || responseCode == HttpStatus.CONFLICT.value()) {
                     return new ResponseEntity<>(idempotencyKeys.getResponseBody(), HttpStatus.valueOf(idempotencyKeys.getResponseCode()));
                 }
                 responseBO = objectMapper.readValue(idempotencyKeys.getResponseBody(), ServiceRequestPaymentBo.class);
@@ -429,13 +406,6 @@ public class ServiceRequestController {
         return ex.getMessage();
     }
 
-    // The payment examples in the 409 are format strings; SwaggerConfiguration shows them with an example reference.
-    // Swagger UI's example dropdown shows each example's name, and "Example Description" its description, so the
-    // names are kept short and the descriptions give the detail.
-    // The error responses are documented as application/json because that is the Content-Type a client sending
-    // "Accept: application/json" receives. The body is the message as unquoted plain text, as for Payment App's other
-    // errors, not a JSON string; RestErrorHandler explains why. The description says so for readers of Swagger UI,
-    // which shows the examples in quotes.
     @Operation(summary = "Cancel Service Request", description = "Cancel Service Request for a given Service Request Reference. "
         + "A manual cancellation, by a user, sends an Authorization header and a reason. An automated cancellation, by a "
         + "service, omits the Authorization header, and the reason is optional. Cancelling a service request that is "
@@ -532,8 +502,6 @@ public class ServiceRequestController {
             reason = AUTO_CANCELLATION_REASON;
         }
 
-        // Spring Security has already authenticated the caller, so a blank ID means a fault in Payment App's security
-        // setup, not in the request. Fail with 500 rather than store a cancellation with no cancelled_by.
         String cancelledBy = manualCancellation ? userIdSupplier.get() : serviceIdSupplier.get();
         if (isBlank(cancelledBy)) {
             throw new IllegalStateException("Could not determine the %s ID for %s cancellation of service request %s"
