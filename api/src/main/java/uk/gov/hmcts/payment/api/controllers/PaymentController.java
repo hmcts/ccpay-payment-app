@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.val;
 import org.apache.commons.lang3.tuple.Pair;
 import org.joda.time.LocalDateTime;
 import org.joda.time.format.DateTimeFormatter;
@@ -58,6 +59,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.springframework.web.bind.annotation.RequestMethod.PATCH;
 
@@ -344,15 +346,24 @@ public class PaymentController {
     }
 
     private List<Payment> excludePbaPayments(List<Payment> payments) {
-        return payments.stream()
-            .filter(payment ->
-                ( payment.getPaymentMethod() == null || !PAYMENT_BY_ACCOUNT.equalsIgnoreCase(payment.getPaymentMethod().getName()) )
-                && compareDates(payment.getDateUpdated())
+        val allPaymentsBefore = payments.stream()
+            .filter(payment -> payment.getPaymentMethod() != null  && compareDatesBefore(payment.getDateUpdated())
             ).collect(Collectors.toList());
+
+        val allPaymentsAfterWithoutPBA = payments.stream().filter(payment ->
+                ( payment.getPaymentMethod() == null || !PAYMENT_BY_ACCOUNT.equalsIgnoreCase(payment.getPaymentMethod().getName()) )
+                    && compareDatesAfter(payment.getDateUpdated())
+        ).collect(Collectors.toList());
+
+        return Stream.concat(allPaymentsBefore.stream(), allPaymentsAfterWithoutPBA.stream()).toList();
     }
 
 
-    private boolean compareDates(Date date){
+    private boolean compareDatesBefore(Date date){
+        return date.before(new Date(pbaPaymentsReconciliationStopDatetime.toEpochMilli()));
+    }
+
+    private boolean compareDatesAfter(Date date){
         return date.after(new Date(pbaPaymentsReconciliationStopDatetime.toEpochMilli()));
     }
 
