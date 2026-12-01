@@ -131,7 +131,6 @@ public class PBAPaymentMapper {
                 throw exception;
             } catch (Exception exception) {
                 LOG.error("Error occurred while fetching supplementary info from IAC service for payment reference: {}", LogSanitizer.sanitize(paymentReference), exception);
-                exception.printStackTrace();
                 throw new EmailFailedException("Error occurred while fetching supplementary info from IAC service for payment reference: "
                     + paymentReference + ". Error: " + exception.getMessage());
             }
