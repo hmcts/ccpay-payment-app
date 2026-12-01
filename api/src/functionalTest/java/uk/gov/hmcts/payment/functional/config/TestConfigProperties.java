@@ -86,11 +86,8 @@ public class TestConfigProperties {
     @Value("${idam.paybubble.client.secret}")
     public String idamPayBubbleClientSecret;
 
-    @Value("${idam.rd.professional.client.id}")
-    public String idamRefDataApiClientId;
-
-    @Value("${idam.rd.professional.client.secret}")
-    public String idamRefDataApiClientSecret;
+    @Value("${idam.paybubble.redirect.uri}")
+    public String idamPayBubbleClientRedirectUri;
 
     @Value("${service.request.cpo.update.service.s2s.secret}")
     public String serviceRequestCpoUpdateServices2sSecret;
@@ -100,7 +97,7 @@ public class TestConfigProperties {
 
     @Value("${bulk.scanning.payments.processed.url}")
     public String bulkScanUrl;
-  
+
     @Value("${refund.api.url}")
     public String refundApiUrl;
 

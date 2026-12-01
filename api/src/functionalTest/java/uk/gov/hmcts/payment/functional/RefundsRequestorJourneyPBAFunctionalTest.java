@@ -3,6 +3,7 @@ package uk.gov.hmcts.payment.functional;
 import io.restassured.response.Response;
 import net.serenitybdd.junit.spring.integration.SpringIntegrationSerenityRunner;
 import org.apache.commons.lang3.RandomUtils;
+import org.assertj.core.api.Java6Assertions;
 import org.joda.time.DateTime;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -1113,6 +1114,7 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
 
         PaymentDto paymentDto = paymentTestService.postPbaPayment(USER_TOKEN, SERVICE_TOKEN, accountPaymentRequest).then()
             .statusCode(CREATED.value()).body("status", equalTo("Success")).extract().as(PaymentDto.class);
+        String paymentReference = paymentDto.getReference();
         paymentReferences.add(paymentDto.getReference());
         paymentTestService.updateThePaymentDateByCcdCaseNumberForCertainHours(USER_TOKEN, SERVICE_TOKEN,
             ccdCaseNumber, "5");
@@ -1128,10 +1130,10 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
 
         // create retrospective remission
         final String paymentGroupReference = paymentGroupDtoOptional.get().getPaymentGroupReference();
-        final Integer feeId = paymentGroupDtoOptional.get().getFees().stream().findFirst().get().getId();
+        final Integer feeId1 = paymentGroupDtoOptional.get().getFees().stream().findFirst().get().getId();
         Response retrospectiveRemissionResponse = dsl.given().userToken(USER_TOKEN)
             .s2sToken(SERVICE_TOKEN)
-            .when().createRetrospectiveRemissionForRefund(getRetroRemissionRequest("50.00"), paymentGroupReference, feeId)
+            .when().createRetrospectiveRemissionForRefund(getRetroRemissionRequest("50.00"), paymentGroupReference, feeId1)
             .then().getResponse();
 
         assertThat(retrospectiveRemissionResponse.getStatusCode()).isEqualTo(CREATED.value());
@@ -1151,22 +1153,10 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         assertThat(refundResponseFromPost.getRefundAmount()).toString().equals("60.00");
         assertThat(refundResponseFromPost.getRefundReference()).startsWith("RF-");
 
-        PaymentsResponse paymentsResponse = paymentTestService
-            .getReconciliationDataByCCDCaseNumber(SERVICE_TOKEN, ccdCaseNumber)
-            .then()
-            .statusCode(OK.value()).extract().as(PaymentsResponse.class);
-        Optional<PaymentDto> paymentDtoOptional
-            = paymentsResponse.getPayments().stream().findFirst();
-
-        assertThat(paymentDtoOptional.get().getAccountNumber()).isEqualTo(accountNumber);
-        assertThat(paymentDtoOptional.get().getAmount()).isEqualTo(new BigDecimal("640.00"));
-        assertThat(paymentDtoOptional.get().getCcdCaseNumber()).isEqualTo(ccdCaseNumber);
-
-        String paymentReference = paymentDtoOptional.get().getPaymentReference();
-        paymentReferences.add(paymentReference);
-        int paymentId = paymentDtoOptional.get().getFees().get(0).getId();
+        // initiate a refund for the payment
+        final Integer feeId2 = paymentGroupDtoOptional.get().getFees().get(1).getId();
         PaymentRefundRequest paymentRefundRequest
-            = PaymentFixture.aRefundRequest(paymentId, "RR001", paymentReference, "90", "0");
+            = PaymentFixture.aRefundRequest(feeId2, "RR001", paymentReference, "90", "0");
         RefundResponse refundInitiatedResponse = paymentTestService.postInitiateRefund(USER_TOKEN_PAYMENTS_REFUND_REQUESTOR_ROLE,
             SERVICE_TOKEN_PAYMENT,
             paymentRefundRequest).then()

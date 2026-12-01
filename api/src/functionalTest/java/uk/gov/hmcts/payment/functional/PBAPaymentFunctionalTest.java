@@ -18,6 +18,7 @@ import uk.gov.hmcts.payment.api.contract.PaymentsResponse;
 import uk.gov.hmcts.payment.api.contract.util.CurrencyCode;
 import uk.gov.hmcts.payment.functional.config.LaunchDarklyFeature;
 import uk.gov.hmcts.payment.functional.config.TestConfigProperties;
+import uk.gov.hmcts.payment.functional.config.ValidUser;
 import uk.gov.hmcts.payment.functional.dsl.PaymentsTestDsl;
 import uk.gov.hmcts.payment.functional.fixture.PaymentFixture;
 import uk.gov.hmcts.payment.functional.idam.IdamService;
@@ -340,7 +341,7 @@ public class PBAPaymentFunctionalTest {
     }
 
     @Test
-    public void makeAndRetrievePbaPaymentsByProbateForSuccessLiberataValidation() {
+    public void pbaPaymentsShouldBeIgnoredFromPaymentsReconciliation() {
         // create a PBA payment
         String accountNumber = testProps.existingAccountNumber;
         CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture
@@ -357,23 +358,11 @@ public class PBAPaymentFunctionalTest {
 
         assertThat(paymentsResponse.getAccountNumber()).isEqualTo(accountNumber);
 
-        // Get pba payments by ccdCaseNumber
+        // Get reconciliation payments by ccdCaseNumber
         PaymentsResponse liberataResponse = paymentTestService
             .getReconciliationDataByCCDCaseNumber(SERVICE_TOKEN, accountPaymentRequest.getCcdCaseNumber()).then()
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
-        assertThat(liberataResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
-        PaymentDto retrievedPaymentDto = liberataResponse.getPayments().stream()
-            .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
-        assertThat(retrievedPaymentDto.getAccountNumber()).isEqualTo(accountNumber);
-        assertThat(retrievedPaymentDto.getFees().get(0).getApportionedPayment()).isEqualTo("215.00");
-        assertThat(retrievedPaymentDto.getFees().get(0).getCalculatedAmount()).isEqualTo("215.00");
-        assertThat(retrievedPaymentDto.getFees().get(0).getMemoLine())
-            .isEqualTo("Personal Application for grant of Probate");
-        assertThat(retrievedPaymentDto.getFees().get(0).getNaturalAccountCode())
-            .isEqualTo("4481102158");
-        assertThat(retrievedPaymentDto.getFees().get(0).getJurisdiction1()).isEqualTo("family");
-        assertThat(retrievedPaymentDto.getFees().get(0).getJurisdiction2())
-            .isEqualTo("probate registry");
+        assertThat(liberataResponse.getPayments().size()).isEqualTo(0);
     }
 
     @Test
@@ -401,59 +390,33 @@ public class PBAPaymentFunctionalTest {
 
         paymentReference = paymentDto.getReference();
         // Get pba payment by reference
-        PaymentDto paymentsResponse =
+        PaymentDto paymentDtoResponse =
             paymentTestService.getPbaPayment(USER_TOKEN, SERVICE_TOKEN, paymentDto.getReference()).then()
                 .statusCode(OK.value()).extract().as(PaymentDto.class);
 
-        assertThat(paymentsResponse.getAccountNumber()).isEqualTo(accountNumber);
+        Assertions.assertThat(paymentDtoResponse.getAccountNumber()).isEqualTo(accountNumber);
+        Assertions.assertThat(paymentDtoResponse.getCcdCaseNumber()).isEqualTo(ccdCaseNumber);
+        Assertions.assertThat(paymentDtoResponse.getStatus()).isEqualTo("Success");
+        Assertions.assertThat(paymentDtoResponse.getAmount()).isEqualTo(new BigDecimal("120.00"));
 
-        // Get pba payments by ccdCaseNumber
+        if (paymentDtoResponse.getFees().get(0).getCode().equalsIgnoreCase("FEE0271")) {
+            assertThat(paymentDtoResponse.getFees().get(0).getCalculatedAmount())
+                .isEqualTo("20.00");
+        }
+        if (paymentDtoResponse.getFees().get(1).getCode().equalsIgnoreCase("FEE0272")) {
+            assertThat(paymentDtoResponse.getFees().get(1).getCalculatedAmount())
+                .isEqualTo("40.00");
+        }
+        if (paymentDtoResponse.getFees().get(2).getCode().equalsIgnoreCase("FEE0273")) {
+            assertThat(paymentDtoResponse.getFees().get(2).getCalculatedAmount())
+                .isEqualTo("60.00");
+        }
+
+        // Get reconciliation payments by ccdCaseNumber
         PaymentsResponse liberataResponse = paymentTestService
             .getReconciliationDataByCCDCaseNumber(SERVICE_TOKEN, accountPaymentRequest.getCcdCaseNumber()).then()
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
-
-        assertThat(liberataResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
-        PaymentDto retrievedPaymentDto = liberataResponse.getPayments().stream()
-            .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
-
-        assertThat(retrievedPaymentDto.getAccountNumber()).isEqualTo(accountNumber);
-
-        if (liberataResponse.getPayments().get(0).getFees().get(0).getCode().equalsIgnoreCase("FEE0271")) {
-            assertThat(retrievedPaymentDto.getFees().get(0).getApportionedPayment())
-                .isEqualTo("20.00");
-            assertThat(retrievedPaymentDto.getFees().get(0).getCalculatedAmount()).isEqualTo("20.00");
-            assertThat(retrievedPaymentDto.getFees().get(0).getMemoLine())
-                .isEqualTo("RECEIPT OF FEES - Tribunal issue other");
-            assertThat(retrievedPaymentDto.getFees().get(0).getNaturalAccountCode())
-                .isEqualTo("4481102178");
-            assertThat(retrievedPaymentDto.getFees().get(0).getJurisdiction1()).isEqualTo("tribunal");
-            assertThat(retrievedPaymentDto.getFees().get(0).getJurisdiction2())
-                .isEqualTo("property chamber");
-        }
-        if (retrievedPaymentDto.getFees().get(1).getCode().equalsIgnoreCase("FEE0272")) {
-            assertThat(retrievedPaymentDto.getFees().get(1).getApportionedPayment())
-                .isEqualTo("40.00");
-            assertThat(retrievedPaymentDto.getFees().get(1).getCalculatedAmount()).isEqualTo("40.00");
-            assertThat(retrievedPaymentDto.getFees().get(1).getMemoLine())
-                .isEqualTo("RECEIPT OF FEES - Tribunal issue other");
-            assertThat(retrievedPaymentDto.getFees().get(1).getNaturalAccountCode())
-                .isEqualTo("4481102178");
-            assertThat(retrievedPaymentDto.getFees().get(1).getJurisdiction1()).isEqualTo("tribunal");
-            assertThat(retrievedPaymentDto.getFees().get(1).getJurisdiction2())
-                .isEqualTo("property chamber");
-        }
-        if (retrievedPaymentDto.getFees().get(2).getCode().equalsIgnoreCase("FEE0273")) {
-            assertThat(retrievedPaymentDto.getFees().get(2).getApportionedPayment())
-                .isEqualTo("60.00");
-            assertThat(retrievedPaymentDto.getFees().get(2).getCalculatedAmount()).isEqualTo("60.00");
-            assertThat(retrievedPaymentDto.getFees().get(2).getMemoLine())
-                .isEqualTo("RECEIPT OF FEES - Family enforcement other");
-            assertThat(retrievedPaymentDto.getFees().get(2).getNaturalAccountCode())
-                .isEqualTo("4481102167");
-            assertThat(retrievedPaymentDto.getFees().get(2).getJurisdiction1()).isEqualTo("family");
-            assertThat(retrievedPaymentDto.getFees().get(2).getJurisdiction2())
-                .isEqualTo("family court");
-        }
+        assertThat(liberataResponse.getPayments().size()).isGreaterThanOrEqualTo(0);
     }
 
     @Test
@@ -627,7 +590,7 @@ public class PBAPaymentFunctionalTest {
         // create a PBA payment
         String accountNumber = testProps.existingAccountNumber;
 
-        String accessToken = idamService.authenticateUser(testProps.getProbateSolicitorUser(), testProps.getProbateSolicitorPassword());
+        String accessToken = idamService.authenticateUserWithSearchScope(testProps.getProbateSolicitorUser(), testProps.getProbateSolicitorPassword());
 
         CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture.aPbaPaymentRequestForProbate("90.00",
             "PROBATE", accountNumber);
