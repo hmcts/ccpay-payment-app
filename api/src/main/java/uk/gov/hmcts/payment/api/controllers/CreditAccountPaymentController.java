@@ -38,6 +38,7 @@ import uk.gov.hmcts.payment.api.model.PaymentFee;
 import uk.gov.hmcts.payment.api.model.PaymentFeeLink;
 import uk.gov.hmcts.payment.api.model.PaymentStatus;
 import uk.gov.hmcts.payment.api.service.*;
+import uk.gov.hmcts.payment.api.util.LogSanitizer;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.*;
 import uk.gov.hmcts.payment.api.validators.DuplicatePaymentValidator;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
@@ -126,7 +127,7 @@ public class CreditAccountPaymentController {
         LOG.info("PBA Old Config Service Names : {}", pbaConfig1ServiceNames);
         val isPBAConfig1Journey = pbaConfig1ServiceNames.contains(creditAccountPaymentRequest.getService());
 
-        LOG.info("Case Type: {} ", sanitizeForLog(creditAccountPaymentRequest.getCaseType()));
+        LOG.info("Case Type: {} ", LogSanitizer.sanitize(creditAccountPaymentRequest.getCaseType()));
         if (StringUtils.isNotBlank(creditAccountPaymentRequest.getCaseType())) {
             OrganisationalServiceDto organisationalServiceDto = referenceDataService.getOrganisationalDetail(Optional.ofNullable(creditAccountPaymentRequest.getCaseType()),Optional.empty(), headers);
             creditAccountPaymentRequest.setSiteId(organisationalServiceDto.getServiceCode());
@@ -182,10 +183,6 @@ public class CreditAccountPaymentController {
 
         LOG.info("CreditAccountPayment Response 201(CREATED) for ccdCaseNumber : {} PaymentStatus : {}", payment.getCcdCaseNumber(), payment.getPaymentStatus().getName());
         return new ResponseEntity<>(creditAccountDtoMapper.toCreateCreditAccountPaymentResponse(paymentFeeLink), HttpStatus.CREATED);
-    }
-
-    private static String sanitizeForLog(String value) {
-        return value == null ? null : value.replaceAll("[\\p{Cntrl}]", "_");
     }
 
 

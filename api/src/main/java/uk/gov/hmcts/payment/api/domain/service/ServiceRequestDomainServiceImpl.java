@@ -68,6 +68,7 @@ import uk.gov.hmcts.payment.api.service.ReferenceDataService;
 import uk.gov.hmcts.payment.api.servicebus.TopicClientProxy;
 import uk.gov.hmcts.payment.api.servicebus.TopicClientService;
 import uk.gov.hmcts.payment.api.util.PayStatusToPayHubStatus;
+import uk.gov.hmcts.payment.api.util.LogSanitizer;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.PaymentGroupNotFoundException;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.ServiceRequestExceptionForNoAmountDue;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.ServiceRequestExceptionForNoMatchingAmount;
@@ -189,14 +190,14 @@ public class ServiceRequestDomainServiceImpl implements ServiceRequestDomainServ
     @Override
     @Transactional
     public ServiceRequestResponseDto create(ServiceRequestDto serviceRequestDto, MultiValueMap<String, String> headers) {
-        LOG.info("Ref data from service request HMCTSorgid---- {} ",serviceRequestDto.getHmctsOrgId());
+        LOG.info("Ref data from service request HMCTSorgid---- {} ", LogSanitizer.sanitize(serviceRequestDto.getHmctsOrgId()));
         OrganisationalServiceDto organisationalServiceDto = referenceDataService.getOrganisationalDetail(Optional.empty(),
             Optional.ofNullable(serviceRequestDto.getHmctsOrgId()), headers);
-        LOG.info("Ref data from service request orgunit---- {} ",organisationalServiceDto.getOrgUnit());
-        LOG.info("Ref data from service request Description---- {} ",organisationalServiceDto.getServiceDescription());
-        LOG.info("Ref data from service request service---- {} ",organisationalServiceDto.getServiceId());
-        LOG.info("Ref data from service request ---- {} ",organisationalServiceDto.getServiceCode());
-        LOG.info("Ref data from service request ---- {} ",organisationalServiceDto.getCcdServiceName());
+        LOG.info("Ref data from service request orgunit---- {} ", LogSanitizer.sanitize(organisationalServiceDto.getOrgUnit()));
+        LOG.info("Ref data from service request Description---- {} ", LogSanitizer.sanitize(organisationalServiceDto.getServiceDescription()));
+        LOG.info("Ref data from service request service---- {} ", LogSanitizer.sanitize(organisationalServiceDto.getServiceId()));
+        LOG.info("Ref data from service request ---- {} ", LogSanitizer.sanitize(organisationalServiceDto.getServiceCode()));
+        LOG.info("Ref data from service request ---- {} ", LogSanitizer.sanitize(organisationalServiceDto.getCcdServiceName()));
         ServiceRequestBo serviceRequestDomain = serviceRequestDtoDomainMapper.toDomain(serviceRequestDto, organisationalServiceDto);
         return serviceRequestBo.createServiceRequest(serviceRequestDomain);
 
@@ -207,14 +208,14 @@ public class ServiceRequestDomainServiceImpl implements ServiceRequestDomainServ
         // Find service request
         PaymentFeeLink serviceRequest = paymentFeeLinkRepository.findByPaymentReference(serviceRequestReference).orElseThrow(() -> new ServiceRequestReferenceNotFoundException("Order reference doesn't exist"));
 
-        LOG.info("returnURL {}",returnUrl);
+        LOG.info("returnURL {}", LogSanitizer.sanitize(returnUrl));
 
         // General business validation
         businessValidationForOnlinePaymentServiceRequestOrder(serviceRequest, onlineCardPaymentRequest);
 
         // Check if successful online card payment exists, return to return-url.
         if (hasOnlineCardPaymentAlreadySuccess(serviceRequest)) {
-            LOG.info("Successful payment found, returning user back to {}", returnUrl);
+            LOG.info("Successful payment found, returning user back to {}", LogSanitizer.sanitize(returnUrl));
             HttpHeaders headers = new HttpHeaders();
             headers.set(HttpHeaders.LOCATION, returnUrl);  // Set the URL to redirect to
             headers.set(HttpHeaders.CACHE_CONTROL, "no-store");

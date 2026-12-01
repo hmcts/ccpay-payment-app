@@ -31,6 +31,7 @@ import uk.gov.hmcts.payment.api.model.PaymentFeeLink;
 import uk.gov.hmcts.payment.api.reports.FeesService;
 import uk.gov.hmcts.payment.api.service.IacService;
 import uk.gov.hmcts.payment.api.service.PaymentService;
+import uk.gov.hmcts.payment.api.util.LogSanitizer;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.PaymentException;
 
 import java.util.ArrayList;
@@ -129,7 +130,7 @@ public class PBAPaymentMapper {
             } catch (IACServiceException exception) {
                 throw exception;
             } catch (Exception exception) {
-                LOG.error("Error occurred while fetching supplementary info from IAC service for payment reference: {}", paymentReference, exception);
+                LOG.error("Error occurred while fetching supplementary info from IAC service for payment reference: {}", LogSanitizer.sanitize(paymentReference), exception);
                 exception.printStackTrace();
                 throw new EmailFailedException("Error occurred while fetching supplementary info from IAC service for payment reference: "
                     + paymentReference + ". Error: " + exception.getMessage());
@@ -140,8 +141,8 @@ public class PBAPaymentMapper {
     }
 
     private void sendEmailForMissingIacFields(String paymentReference, String surname, String ccdCaseNumber, String caseReference) {
-        LOG.info("IAC response missing surname/case reference for payment reference: {}", paymentReference);
-        LOG.info("email confid from={}, to={},", missingIacSurnameEmailFrom, missingIacSurnameEmailTo);
+        LOG.info("IAC response missing surname/case reference for payment reference: {}", LogSanitizer.sanitize(paymentReference));
+        LOG.info("email config from={}, to={},", LogSanitizer.sanitize(missingIacSurnameEmailFrom), LogSanitizer.sanitize(missingIacSurnameEmailTo));
 
         val message = missingIacSurnameEmailBaseMessage
             .replace("{surname}", StringUtils.isBlank(surname) ? "not found" : surname )
@@ -157,8 +158,7 @@ public class PBAPaymentMapper {
                 .build());
         } catch (Exception exception) {
             LOG.error("Failed to send email for missing IAC fields for payment reference: {}. Email config - from: {}, to: {}, message: {}",
-                paymentReference, missingIacSurnameEmailFrom, missingIacSurnameEmailTo, message, exception);
-            exception.printStackTrace();
+                LogSanitizer.sanitize(paymentReference), LogSanitizer.sanitize(missingIacSurnameEmailFrom), LogSanitizer.sanitize(missingIacSurnameEmailTo), LogSanitizer.sanitize(message), exception);
             throw (exception);
         }
     }

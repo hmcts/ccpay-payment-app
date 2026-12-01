@@ -26,6 +26,7 @@ import uk.gov.hmcts.payment.api.model.PaymentStatus;
 import uk.gov.hmcts.payment.api.service.ReplayCreditAccountPaymentService;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.PaymentException;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.PaymentNotFoundException;
+import uk.gov.hmcts.payment.api.util.LogSanitizer;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -140,16 +141,16 @@ public class ReplayCreditAccountPaymentController {
                 PaymentDto paymentDto = (PaymentDto) paymentDtoResponseEntity.getBody();
                 if (paymentDto != null && paymentDto.getReference() != null) {
                     String newPaymentReference = paymentDto.getReference();
-                    LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT:  Existing Payment Reference : " + replayCreditAccountPaymentDTO.getExistingPaymentReference()
-                        + " New Payment Reference : " + newPaymentReference
-                        + " CCD_CASE_NUMBER : " + replayCreditAccountPaymentDTO.getCreditAccountPaymentRequest().getCcdCaseNumber());
+                    LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT: Existing Payment Reference : {} New Payment Reference : {} CCD_CASE_NUMBER : {}",
+                        LogSanitizer.sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()), LogSanitizer.sanitize(newPaymentReference),
+                        LogSanitizer.sanitize(replayCreditAccountPaymentDTO.getCreditAccountPaymentRequest().getCcdCaseNumber()));
                 }
             } else {
-                LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference =" + replayCreditAccountPaymentDTO.getExistingPaymentReference());
+                LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}", LogSanitizer.sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()));
             }
 
         } catch (Exception exception) {
-            LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference =" + replayCreditAccountPaymentDTO.getExistingPaymentReference());
+            LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}", LogSanitizer.sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()));
         }
     }
 
