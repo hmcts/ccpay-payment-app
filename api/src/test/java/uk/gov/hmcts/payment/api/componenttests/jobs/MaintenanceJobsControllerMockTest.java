@@ -17,6 +17,7 @@ import uk.gov.hmcts.payment.api.service.PaymentService;
 
 import java.util.Arrays;
 
+import static java.util.Collections.singletonList;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -80,7 +81,7 @@ public class MaintenanceJobsControllerMockTest {
     @Test
     public void testExceptionWhileUpdatingPaymentStatus() throws Exception {
         Reference reference = new Reference("invalid-reference");
-        doReturn(Arrays.asList(reference)).when(paymentService).listInitiatedStatusPaymentsReferences();
+        doReturn(singletonList(reference)).when(paymentService).listInitiatedStatusPaymentsReferences();
         doThrow(new RuntimeException("Test Exception")).when(delegatingPaymentService).retrieveWithCallBack(reference.getReference());
 
         this.mockMvc.perform(patch("/jobs/card-payments-status-update"))

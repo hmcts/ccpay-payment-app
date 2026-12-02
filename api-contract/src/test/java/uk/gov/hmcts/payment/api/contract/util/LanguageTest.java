@@ -7,10 +7,6 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
-import jakarta.validation.constraints.AssertFalse;
-import java.math.BigDecimal;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
@@ -54,7 +50,7 @@ public class LanguageTest {
         emptyLanguageRequest.setSiteId("site-id");
         emptyLanguageRequest.setDescription("description");
         Set<ConstraintViolation<CardPaymentRequest>> violations = validator.validate(emptyLanguageRequest);
-        violations.stream().forEach(v->{
+        violations.forEach(v->{
                 if(v.getMessage().equals("Invalid value for language attribute.")){
                     assertEquals("Invalid value for language attribute.",v.getMessage());
                 }
@@ -70,7 +66,7 @@ public class LanguageTest {
         invalidLanguageRequest.setSiteId("site-id");
         invalidLanguageRequest.setDescription("description");
         Set<ConstraintViolation<CardPaymentRequest>> violations = validator.validate(invalidLanguageRequest);
-        violations.stream().forEach(v->{
+        violations.forEach(v->{
                 if(v.getMessage().equals("Invalid value for language attribute.")){
                     assertEquals("Invalid value for language attribute.",v.getMessage());
                 }

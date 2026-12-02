@@ -15,7 +15,6 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import uk.gov.hmcts.payment.api.componenttests.util.PaymentsDataUtil;
@@ -114,7 +113,7 @@ public class BulkScanningReportControllerTest extends PaymentsDataUtil {
         String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
         String endDate = LocalDate.now().toString(DATE_FORMAT);
 
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/payment/bulkscan-data-report?date_from=" + startDate + "&date_to=" + endDate + "&report_type=PROCESSED_UNALLOCATED")
@@ -161,7 +160,7 @@ public class BulkScanningReportControllerTest extends PaymentsDataUtil {
         String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
         String endDate = LocalDate.now().toString(DATE_FORMAT);
 
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/payment/bulkscan-data-report?date_from=" + startDate + "&date_to=" + endDate + "&report_type=PROCESSED_UNALLOCATED")
@@ -208,7 +207,7 @@ public class BulkScanningReportControllerTest extends PaymentsDataUtil {
         String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
         String endDate = LocalDate.now().toString(DATE_FORMAT);
 
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/payment/bulkscan-data-report?date_from=" + startDate + "&date_to=" + endDate + "&report_type=PROCESSED_UNALLOCATED")
@@ -223,7 +222,7 @@ public class BulkScanningReportControllerTest extends PaymentsDataUtil {
 
         String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
         String endDate = LocalDate.now().toString(DATE_FORMAT);
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/payment/bulkscan-data-report?date_from=" + startDate + "&date_to=" + endDate + "&report_type=DATA_LOSS")
@@ -238,7 +237,7 @@ public class BulkScanningReportControllerTest extends PaymentsDataUtil {
 
         String startDate = "12345";
         String endDate = "12345";
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/payment/bulkscan-data-report?date_from=" + startDate + "&date_to=" + endDate + "&report_type=PROCESSED_UNALLOCATED")
@@ -256,7 +255,7 @@ public class BulkScanningReportControllerTest extends PaymentsDataUtil {
         String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
         String endDate = LocalDate.now().toString(DATE_FORMAT);
 
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/payment/bulkscan-data-report?date_from=" + startDate + "&date_to=" + endDate + "&report_type=PROCESSED_UNALLOCATED")
@@ -305,7 +304,7 @@ public class BulkScanningReportControllerTest extends PaymentsDataUtil {
         when(paymentService.getPayments(any(Date.class), any(Date.class))).thenReturn(paymentList);
 
 
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/payment/bulkscan-data-report?date_from=" + startDate + "&date_to=" + endDate + "&report_type=PROCESSED_UNALLOCATED")
@@ -353,7 +352,7 @@ public class BulkScanningReportControllerTest extends PaymentsDataUtil {
         paymentList.add(payment);
         when(paymentService.getPayments(any(Date.class), any(Date.class))).thenReturn(paymentList);
 
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/payment/bulkscan-data-report?date_from=" + startDate + "&date_to=" + endDate + "&report_type=PROCESSED_UNALLOCATED")
@@ -425,7 +424,7 @@ public class BulkScanningReportControllerTest extends PaymentsDataUtil {
         String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
         String endDate = LocalDate.now().toString(DATE_FORMAT);
 
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/payment/bulkscan-data-report?date_from=" + startDate + "&date_to=" + endDate + "&report_type=SURPLUS_AND_SHORTFALL")
@@ -497,7 +496,7 @@ public class BulkScanningReportControllerTest extends PaymentsDataUtil {
         String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
         String endDate = LocalDate.now().toString(DATE_FORMAT);
 
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/payment/bulkscan-data-report?date_from=" + startDate + "&date_to=" + endDate + "&report_type=SURPLUS_AND_SHORTFALL")
@@ -545,7 +544,7 @@ public class BulkScanningReportControllerTest extends PaymentsDataUtil {
         String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
         String endDate = LocalDate.now().toString(DATE_FORMAT);
 
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/payment/bulkscan-data-report?date_from=" + startDate + "&date_to=" + endDate + "&report_type=PROCESSED_UNALLOCATED")

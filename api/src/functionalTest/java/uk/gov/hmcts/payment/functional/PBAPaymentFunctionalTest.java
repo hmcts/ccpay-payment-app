@@ -2,7 +2,6 @@ package uk.gov.hmcts.payment.functional;
 
 import net.serenitybdd.junit.spring.integration.SpringIntegrationSerenityRunner;
 import org.apache.commons.lang3.RandomUtils;
-import org.assertj.core.api.Assertions;
 import org.joda.time.DateTimeZone;
 import org.joda.time.LocalDateTime;
 import org.junit.*;
@@ -27,10 +26,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.assertj.core.api.Java6Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 import static org.springframework.http.HttpStatus.*;
 
 @RunWith(SpringIntegrationSerenityRunner.class)
@@ -63,7 +60,7 @@ public class PBAPaymentFunctionalTest {
 
     private static final int CCD_EIGHT_DIGIT_UPPER = 99999999;
     private static final int CCD_EIGHT_DIGIT_LOWER = 10000000;
-    private static List<String> userEmails = new ArrayList<>();
+    private static final List<String> userEmails = new ArrayList<>();
     private String paymentReference;
 
     @Before
@@ -91,7 +88,7 @@ public class PBAPaymentFunctionalTest {
             .statusCode(CREATED.value()).body("status", equalTo("Success")).extract().as(PaymentDto.class);
 
         paymentReference = paymentDto.getReference();
-        assertTrue(paymentDto.getReference().startsWith("RC-"));
+        assertThat(paymentDto.getReference()).startsWith("RC-");
 
         // Get pba payment by reference
         PaymentDto paymentsResponse =
@@ -105,7 +102,7 @@ public class PBAPaymentFunctionalTest {
     public void makeAndRetrievePBAPaymentByProbateTestShouldReturnAutoApportionedFees() {
         String accountNumber = testProps.existingAccountNumber;
         String ccdCaseNumber = "11115656" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
-        ;
+
         // create card payment
         List<FeeDto> fees = new ArrayList<>();
         fees.add(FeeDto.feeDtoWith().code("FEE0271").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(20))
@@ -145,18 +142,15 @@ public class PBAPaymentFunctionalTest {
                         if (apportionFeature) {
                             paymentGroupDto.getFees().stream()
                                 .filter(fee -> fee.getCode().equalsIgnoreCase("FEE0271")).forEach(fee -> {
-                                    assertEquals(BigDecimal.valueOf(0).intValue(),
-                                        fee.getAmountDue().intValue());
+                                    assertThat(fee.getAmountDue().intValue()).isEqualTo(BigDecimal.valueOf(0).intValue());
                                 });
                             paymentGroupDto.getFees().stream()
                                 .filter(fee -> fee.getCode().equalsIgnoreCase("FEE0272")).forEach(fee -> {
-                                    assertEquals(BigDecimal.valueOf(0).intValue(),
-                                        fee.getAmountDue().intValue());
+                                    assertThat(fee.getAmountDue().intValue()).isEqualTo(BigDecimal.valueOf(0).intValue());
                                 });
                             paymentGroupDto.getFees().stream()
                                 .filter(fee -> fee.getCode().equalsIgnoreCase("FEE0273")).forEach(fee -> {
-                                    assertEquals(BigDecimal.valueOf(0).intValue(),
-                                        fee.getAmountDue().intValue());
+                                    assertThat(fee.getAmountDue().intValue()).isEqualTo(BigDecimal.valueOf(0).intValue());
                                 });
                         }
                     });
@@ -185,7 +179,7 @@ public class PBAPaymentFunctionalTest {
         PaymentsResponse liberataResponse = paymentTestService
             .getReconciliationDataByCCDCaseNumber(SERVICE_TOKEN, accountPaymentRequest.getCcdCaseNumber()).then()
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
-        assertThat(liberataResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
+        assertThat(liberataResponse.getPayments()).isNotEmpty();
         PaymentDto retrievedPaymentDto = liberataResponse.getPayments().stream()
             .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
         assertThat(retrievedPaymentDto.getAccountNumber()).isEqualTo(accountNumber);
@@ -236,7 +230,7 @@ public class PBAPaymentFunctionalTest {
             .getReconciliationDataByCCDCaseNumber(SERVICE_TOKEN, accountPaymentRequest.getCcdCaseNumber()).then()
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
 
-        assertThat(liberataResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
+        assertThat(liberataResponse.getPayments()).isNotEmpty();
         PaymentDto retrievedPaymentDto = liberataResponse.getPayments().stream()
             .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
 
@@ -296,10 +290,10 @@ public class PBAPaymentFunctionalTest {
         dsl.given().userToken(USER_TOKEN).s2sToken(SERVICE_TOKEN).when()
             .searchPaymentsByServiceBetweenDates("Finrem", startDate, endDate).then()
             .getPayments((paymentsResponse -> {
-                Assertions.assertThat(paymentsResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
+                assertThat(paymentsResponse.getPayments()).isNotEmpty();
                 PaymentDto retrievedPaymentDto = paymentsResponse.getPayments().stream()
                     .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
-                assertEquals(paymentDto.getReference(), retrievedPaymentDto.getPaymentReference());
+                assertThat(paymentDto.getReference()).isEqualTo(retrievedPaymentDto.getPaymentReference());
             }));
     }
 
@@ -319,10 +313,10 @@ public class PBAPaymentFunctionalTest {
         dsl.given().userToken(USER_TOKEN).s2sToken(SERVICE_TOKEN).when()
             .searchPaymentsByServiceBetweenDates("Civil", startDate, endDate).then()
             .getPayments((paymentsResponse -> {
-                Assertions.assertThat(paymentsResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
+                assertThat(paymentsResponse.getPayments()).isNotEmpty();
                 PaymentDto retrievedPaymentDto = paymentsResponse.getPayments().stream()
                     .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
-                assertEquals(paymentDto.getReference(), retrievedPaymentDto.getPaymentReference());
+                assertThat(paymentDto.getReference()).isEqualTo(retrievedPaymentDto.getPaymentReference());
             }));
     }
 
@@ -342,10 +336,10 @@ public class PBAPaymentFunctionalTest {
         dsl.given().userToken(USER_TOKEN).s2sToken(SERVICE_TOKEN).when()
             .searchPaymentsByServiceBetweenDates("Immigration and Asylum Appeals", startDate, endDate).then()
             .getPayments((paymentsResponse -> {
-                Assertions.assertThat(paymentsResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
+                assertThat(paymentsResponse.getPayments()).isNotEmpty();
                 PaymentDto retrievedPaymentDto = paymentsResponse.getPayments().stream()
                     .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
-                assertEquals(paymentDto.getReference(), retrievedPaymentDto.getPaymentReference());
+                assertThat(paymentDto.getReference()).isEqualTo(retrievedPaymentDto.getPaymentReference());
             }));
     }
 
@@ -365,10 +359,10 @@ public class PBAPaymentFunctionalTest {
         dsl.given().userToken(USER_TOKEN).s2sToken(SERVICE_TOKEN).when()
             .searchPaymentsByServiceBetweenDates("Family Public Law", startDate, endDate).then()
             .getPayments((paymentsResponse -> {
-                Assertions.assertThat(paymentsResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
+                assertThat(paymentsResponse.getPayments()).isNotEmpty();
                 PaymentDto retrievedPaymentDto = paymentsResponse.getPayments().stream()
                     .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
-                assertEquals(paymentDto.getReference(), retrievedPaymentDto.getPaymentReference());
+                assertThat(paymentDto.getReference()).isEqualTo(retrievedPaymentDto.getPaymentReference());
             }));
     }
 
@@ -388,10 +382,10 @@ public class PBAPaymentFunctionalTest {
         dsl.given().userToken(USER_TOKEN).s2sToken(SERVICE_TOKEN).when()
             .searchPaymentsByServiceBetweenDates("Specified Money Claims", startDate, endDate).then()
             .getPayments((paymentsResponse -> {
-                Assertions.assertThat(paymentsResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
+                assertThat(paymentsResponse.getPayments()).isNotEmpty();
                 PaymentDto retrievedPaymentDto = paymentsResponse.getPayments().stream()
                     .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
-                assertEquals(paymentDto.getReference(), retrievedPaymentDto.getPaymentReference());
+                assertThat(paymentDto.getReference()).isEqualTo(retrievedPaymentDto.getPaymentReference());
             }));
 
     }
@@ -426,7 +420,7 @@ public class PBAPaymentFunctionalTest {
         PaymentDto paymentDto = paymentTestService.postPbaPayment(accessToken, SERVICE_TOKEN, accountPaymentRequest).then()
             .statusCode(CREATED.value()).body("status", equalTo("Success")).extract().as(PaymentDto.class);
         paymentReference = paymentDto.getReference();
-        assertTrue(paymentDto.getReference().startsWith("RC-"));
+        assertThat(paymentDto.getReference()).startsWith("RC-");
 
         // Get pba payment by reference
         PaymentDto paymentsResponse =

@@ -114,10 +114,10 @@ public class GovPayComponentMockTest {
 
         assertNotNull(govPayPayment);
         assertTrue(govPayPayment.getReference().matches(PAYMENT_REFERENCE_REFEX));
-        assertEquals(govPayPayment.getState().getStatus(), "Created");
-        assertEquals(govPayPayment.getPaymentId(), "ak8gtvb438drmp59cs7ijppr3i");
-        assertEquals(govPayPayment.getDescription(), "New passport application");
-        assertEquals(govPayPayment.getAmount(), Integer.valueOf(10189));
+        assertEquals("Created", govPayPayment.getState().getStatus());
+        assertEquals("ak8gtvb438drmp59cs7ijppr3i", govPayPayment.getPaymentId());
+        assertEquals("New passport application", govPayPayment.getDescription());
+        assertEquals(Integer.valueOf(10189), govPayPayment.getAmount());
     }
 
     @Test
@@ -136,8 +136,8 @@ public class GovPayComponentMockTest {
 
         GovPayPayment govPayPayment = response.getBody();
         assertNotNull(govPayPayment);
-        assertEquals(govPayPayment.getAmount(), Integer.valueOf(1199));
-        assertEquals(govPayPayment.getReference(), reference);
-        assertEquals(govPayPayment.getState().getStatus(), "Success");
+        assertEquals(Integer.valueOf(1199), govPayPayment.getAmount());
+        assertEquals(reference, govPayPayment.getReference());
+        assertEquals("Success", govPayPayment.getState().getStatus());
     }
 }
