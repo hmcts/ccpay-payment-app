@@ -95,8 +95,7 @@ public class ServiceRequestDomainServiceTest {
     @Mock
     ServiceRequestPaymentDomainDataEntityMapper serviceRequestPaymentDomainDataEntityMapper;
 
-    @Spy
-    private List<String> pbaConfig1ServiceNames;
+    private List<String> pbaConfig1ServiceNames = new java.util.ArrayList<>();
 
     @Mock
     private ServiceRequestDtoDomainMapper serviceRequestDtoDomainMapper;
@@ -158,11 +157,38 @@ public class ServiceRequestDomainServiceTest {
     @Mock
     private LiberataRealTimeAPI liberataRealTimeAPI;
 
-    @InjectMocks
     private ServiceRequestDomainServiceImpl serviceRequestDomainService;
 
     @Before
     public void setup() {
+        serviceRequestDomainService = new ServiceRequestDomainServiceImpl(
+            "http://localhost/callback",
+            "connection-string",
+            serviceRequestDtoDomainMapper,
+            serviceRequestDomainDataEntityMapper,
+            paymentGroupDtoMapper,
+            serviceRequestPaymentDtoDomainMapper,
+            serviceRequestPaymentDomainDataEntityMapper,
+            paymentRepository,
+            referenceDataService,
+            paymentGroupService,
+            pbaConfig1ServiceNames,
+            accountService,
+            pbaStatusErrorMapper,
+            featureToggler,
+            feePayApportionService,
+            orderBo,
+            paymentFeeLinkRepository,
+            idempotencyKeysRepository,
+            delegateGovPay,
+            delegatingPaymentService,
+            topicClientService,
+            paymentDtoMapper,
+            feeService,
+            paymentService,
+            pBAPaymentMapper,
+            liberataRealTimeAPI
+        );
     }
 
     @Test
