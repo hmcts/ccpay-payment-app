@@ -195,14 +195,26 @@ public class ServiceRequestDomainServiceImpl implements ServiceRequestDomainServ
     @Override
     @Transactional
     public ServiceRequestResponseDto create(ServiceRequestDto serviceRequestDto, MultiValueMap<String, String> headers) {
-        LOG.info("Ref data from service request HMCTSorgid---- {} ", LogSanitizer.sanitize(serviceRequestDto.getHmctsOrgId()));
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(serviceRequestDto.getHmctsOrgId()))
+            .log("Ref data from service request HMCTSorgid---- {} ");
         OrganisationalServiceDto organisationalServiceDto = referenceDataService.getOrganisationalDetail(Optional.empty(),
             Optional.ofNullable(serviceRequestDto.getHmctsOrgId()), headers);
-        LOG.info("Ref data from service request orgunit---- {} ", LogSanitizer.sanitize(organisationalServiceDto.getOrgUnit()));
-        LOG.info("Ref data from service request Description---- {} ", LogSanitizer.sanitize(organisationalServiceDto.getServiceDescription()));
-        LOG.info("Ref data from service request service---- {} ", LogSanitizer.sanitize(organisationalServiceDto.getServiceId()));
-        LOG.info("Ref data from service request ---- {} ", LogSanitizer.sanitize(organisationalServiceDto.getServiceCode()));
-        LOG.info("Ref data from service request ---- {} ", LogSanitizer.sanitize(organisationalServiceDto.getCcdServiceName()));
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(organisationalServiceDto.getOrgUnit()))
+            .log("Ref data from service request orgunit---- {} ");
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(organisationalServiceDto.getServiceDescription()))
+            .log("Ref data from service request Description---- {} ");
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(organisationalServiceDto.getServiceId()))
+            .log("Ref data from service request service---- {} ");
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(organisationalServiceDto.getServiceCode()))
+            .log("Ref data from service request ---- {} ");
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(organisationalServiceDto.getCcdServiceName()))
+            .log("Ref data from service request ---- {} ");
         ServiceRequestBo serviceRequestDomain = serviceRequestDtoDomainMapper.toDomain(serviceRequestDto, organisationalServiceDto);
         return serviceRequestBo.createServiceRequest(serviceRequestDomain);
 
@@ -213,14 +225,18 @@ public class ServiceRequestDomainServiceImpl implements ServiceRequestDomainServ
         // Find service request
         PaymentFeeLink serviceRequest = paymentFeeLinkRepository.findByPaymentReference(serviceRequestReference).orElseThrow(() -> new ServiceRequestReferenceNotFoundException("Order reference doesn't exist"));
 
-        LOG.info("returnURL {}", LogSanitizer.sanitize(returnUrl));
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(returnUrl))
+            .log("returnURL {}");
 
         // General business validation
         businessValidationForOnlinePaymentServiceRequestOrder(serviceRequest, onlineCardPaymentRequest);
 
         // Check if successful online card payment exists, return to return-url.
         if (hasOnlineCardPaymentAlreadySuccess(serviceRequest)) {
-            LOG.info("Successful payment found, returning user back to {}", LogSanitizer.sanitize(returnUrl));
+            LOG.atInfo()
+                .addArgument(() -> LogSanitizer.sanitize(returnUrl))
+                .log("Successful payment found, returning user back to {}");
             HttpHeaders headers = new HttpHeaders();
             headers.set(HttpHeaders.LOCATION, returnUrl);  // Set the URL to redirect to
             headers.set(HttpHeaders.CACHE_CONTROL, "no-store");

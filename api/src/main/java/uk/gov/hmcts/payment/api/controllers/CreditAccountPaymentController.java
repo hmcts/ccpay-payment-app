@@ -121,7 +121,9 @@ public class CreditAccountPaymentController {
         LOG.info("PBA Old Config Service Names : {}", pbaConfig1ServiceNames);
         val isPBAConfig1Journey = pbaConfig1ServiceNames.contains(creditAccountPaymentRequest.getService());
 
-        LOG.info("Case Type: {} ", LogSanitizer.sanitize(creditAccountPaymentRequest.getCaseType()));
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(creditAccountPaymentRequest.getCaseType()))
+            .log("Case Type: {} ");
         if (StringUtils.isNotBlank(creditAccountPaymentRequest.getCaseType())) {
             OrganisationalServiceDto organisationalServiceDto = referenceDataService.getOrganisationalDetail(Optional.ofNullable(creditAccountPaymentRequest.getCaseType()),Optional.empty(), headers);
             creditAccountPaymentRequest.setSiteId(organisationalServiceDto.getServiceCode());

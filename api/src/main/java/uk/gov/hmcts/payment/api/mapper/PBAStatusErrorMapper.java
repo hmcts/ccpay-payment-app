@@ -45,8 +45,11 @@ public class PBAStatusErrorMapper {
 
     public void setPaymentStatusAndHistories(String accountNumber, Payment payment, PaymentAccountResponse  paymentAccountResponse) {
 
-        LOG.info("CreditAccountPayment received for ccdCaseNumber : {} Liberata AccountStatus : {}  Account number  : {} ",
-            LogSanitizer.sanitize(payment.getCcdCaseNumber()), LogSanitizer.sanitize(paymentAccountResponse.getStatus()), LogSanitizer.sanitize(accountNumber));
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(payment.getCcdCaseNumber()))
+            .addArgument(() -> LogSanitizer.sanitize(paymentAccountResponse.getStatus()))
+            .addArgument(() -> LogSanitizer.sanitize(accountNumber))
+            .log("CreditAccountPayment received for ccdCaseNumber : {} Liberata AccountStatus : {}  Account number  : {} ");
         // Ensure that the status histories list is initialized if it's null or empty, due to the fact that the method is generic.
         if (payment.getStatusHistories() == null || payment.getStatusHistories().isEmpty()) {
             payment.setStatusHistories(Collections.singletonList(StatusHistory.statusHistoryWith()
@@ -58,11 +61,17 @@ public class PBAStatusErrorMapper {
 
             payment.setPaymentStatus(PaymentStatus.paymentStatusWith().name("success").build());
             payment.getStatusHistories().getFirst().setStatus(PaymentAccountResponseStatus.SUCCESS.getValue());
-            LOG.info("Payment request was SUCCESS. {} PBA account {}", LogSanitizer.sanitize(paymentAccountResponse.getMessage()), LogSanitizer.sanitize(accountNumber));
+            LOG.atInfo()
+                .addArgument(() -> LogSanitizer.sanitize(paymentAccountResponse.getMessage()))
+                .addArgument(() -> LogSanitizer.sanitize(accountNumber))
+                .log("Payment request was SUCCESS. {} PBA account {}");
         } else if (paymentAccountResponse.getStatus().equals(PaymentAccountResponseStatus.ERROR.getValue())) {
 
             payment.setPaymentStatus(PaymentStatus.paymentStatusWith().name(FAILED).build());
-            LOG.info("Payment request failed. {} PBA account {}", LogSanitizer.sanitize(paymentAccountResponse.getMessage()), LogSanitizer.sanitize(accountNumber));
+            LOG.atInfo()
+                .addArgument(() -> LogSanitizer.sanitize(paymentAccountResponse.getMessage()))
+                .addArgument(() -> LogSanitizer.sanitize(accountNumber))
+                .log("Payment request failed. {} PBA account {}");
 
             // check if the reason code is present in the response and if it is mapped to an error code, this done for deleted and on hold accounts.
             if(paymentAccountResponse.getReason() != null ) {
@@ -70,12 +79,16 @@ public class PBAStatusErrorMapper {
                 if (isAnAccountOnHold(paymentAccountResponse)) {
                     payment.getStatusHistories().getFirst().setErrorCode(PBA_REASON_CODE_MAP.get(ON_HOLD));
                     payment.getStatusHistories().getFirst().setMessage(PBA_MESSAGES_CODE_MAP.get(ON_HOLD));
-                    LOG.info("Payment request failed. PBA account {} is on hold and temporarily unavailable.", LogSanitizer.sanitize(accountNumber));
+                    LOG.atInfo()
+                        .addArgument(() -> LogSanitizer.sanitize(accountNumber))
+                        .log("Payment request failed. PBA account {} is on hold and temporarily unavailable.");
                     return;
                 } else if (isAnAccountDeleted(paymentAccountResponse)) {
                     payment.getStatusHistories().getFirst().setErrorCode(PBA_REASON_CODE_MAP.get(DELETED));
                     payment.getStatusHistories().getFirst().setMessage(PBA_MESSAGES_CODE_MAP.get(DELETED));
-                    LOG.info("Payment request failed. PBA account {} has been deleted and is no longer available.", LogSanitizer.sanitize(accountNumber));
+                    LOG.atInfo()
+                        .addArgument(() -> LogSanitizer.sanitize(accountNumber))
+                        .log("Payment request failed. PBA account {} has been deleted and is no longer available.");
                     return;
                 }
             }

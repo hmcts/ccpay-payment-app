@@ -138,8 +138,13 @@ public class PBAPaymentMapper {
     }
 
     private void sendEmailForMissingIacFields(String paymentReference, String surname, String ccdCaseNumber, String caseReference) {
-        LOG.info("IAC response missing surname/case reference for payment reference: {}", LogSanitizer.sanitize(paymentReference));
-        LOG.info("email config from={}, to={},", LogSanitizer.sanitize(missingIacSurnameEmailFrom), LogSanitizer.sanitize(missingIacSurnameEmailTo));
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(paymentReference))
+            .log("IAC response missing surname/case reference for payment reference: {}");
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(missingIacSurnameEmailFrom))
+            .addArgument(() -> LogSanitizer.sanitize(missingIacSurnameEmailTo))
+            .log("email config from={}, to={},");
 
         val message = missingIacSurnameEmailBaseMessage
             .replace("{surname}", StringUtils.isBlank(surname) ? "not found" : surname )

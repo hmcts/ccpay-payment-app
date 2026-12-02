@@ -143,16 +143,22 @@ public class ReplayCreditAccountPaymentController {
                 PaymentDto paymentDto = (PaymentDto) paymentDtoResponseEntity.getBody();
                 if (paymentDto != null && paymentDto.getReference() != null) {
                     String newPaymentReference = paymentDto.getReference();
-                    LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT: Existing Payment Reference : {} New Payment Reference : {} CCD_CASE_NUMBER : {}",
-                        sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()), sanitize(newPaymentReference),
-                        sanitize(replayCreditAccountPaymentDTO.getCreditAccountPaymentRequest().getCcdCaseNumber()));
+                    LOG.atInfo()
+                        .addArgument(() -> sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()))
+                        .addArgument(() -> sanitize(newPaymentReference))
+                        .addArgument(() -> sanitize(replayCreditAccountPaymentDTO.getCreditAccountPaymentRequest().getCcdCaseNumber()))
+                        .log("REPLAY_CREDIT_ACCOUNT_PAYMENT: Existing Payment Reference : {} New Payment Reference : {} CCD_CASE_NUMBER : {}");
                 }
             } else {
-                LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}", sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()));
+                LOG.atInfo()
+                    .addArgument(() -> sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()))
+                    .log("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}");
             }
 
         } catch (Exception exception) {
-            LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}", sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()));
+            LOG.atInfo()
+                .addArgument(() -> sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()))
+                .log("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}");
         }
     }
 

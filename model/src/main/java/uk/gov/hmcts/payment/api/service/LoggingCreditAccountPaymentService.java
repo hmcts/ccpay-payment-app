@@ -61,13 +61,17 @@ public class LoggingCreditAccountPaymentService implements CreditAccountPaymentS
 
     @Override
     public PaymentFeeLink retrieveByPaymentGroupReference(String paymentGroupReference) {
-        LOG.info("Get payments by payment group reference: {}", LogSanitizer.sanitize(paymentGroupReference));
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(paymentGroupReference))
+            .log("Get payments by payment group reference: {}");
         return delegate.retrieveByPaymentGroupReference(paymentGroupReference);
     }
 
     @Override
     public PaymentFeeLink retrieveByPaymentReference(String paymentReference) {
-        LOG.info("Get payment by payment reference: {}", LogSanitizer.sanitize(paymentReference));
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(paymentReference))
+            .log("Get payment by payment reference: {}");
         return delegate.retrieveByPaymentReference(paymentReference);
     }
 
@@ -82,7 +86,9 @@ public class LoggingCreditAccountPaymentService implements CreditAccountPaymentS
 
     @Override
     public void deleteByPaymentReference(String paymentReference) {
-        LOG.info("Deleting payment for reference: {}", LogSanitizer.sanitize(paymentReference));
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(paymentReference))
+            .log("Deleting payment for reference: {}");
         delegate.deleteByPaymentReference(paymentReference);
     }
 
