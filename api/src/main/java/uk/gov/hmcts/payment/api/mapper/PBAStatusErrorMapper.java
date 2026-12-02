@@ -25,7 +25,7 @@ public class PBAStatusErrorMapper {
     public static  String DELETED="DELETED";
 
     public static final Map<String, String> PBA_ERROR_CODE_MAP = Map.of(
-        "Exceeded credit limit.", "CA-E0001",
+        EXCEEDED_CREDIT_LIMIT, "CA-E0001",
         "Account not found.", "CA-E0004",
         "Validation failed.", "CA-E0005",
         "Duplicate payment detected.", "CA-E0006",

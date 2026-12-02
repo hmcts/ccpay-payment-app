@@ -6,7 +6,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.joda.time.DateTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 import org.springframework.stereotype.Component;
@@ -48,10 +47,8 @@ public class PBAPaymentMapper {
     private static final String IAC_SERVICE_CODE = "IAC";
     public static final String IAC_ERROR_MSG="IAC PBA Payment Failed - Missing Supplementary Data. No further actions required, and our technical team have been notified.";
 
-    @Autowired
-    private FeesService feesService;
+    private final FeesService feesService;
 
-    @Autowired
     private final PaymentService<PaymentFeeLink, String> paymentService;
 
     private final EmailService emailService;
@@ -59,8 +56,7 @@ public class PBAPaymentMapper {
     private final String[] missingIacSurnameEmailTo;
     private final String missingIacSurnameEmailBaseMessage;
 
-    @Autowired
-    private IacService iacService;
+    private final IacService iacService;
     public PBAPaymentMapper(PaymentService<PaymentFeeLink, String> paymentService, FeesService feesService, IacService iacService,
                             EmailService emailService,
                             @Value("${pba.iac.missing.surname.email.from:no-reply@reform.hmcts.net}") String missingIacSurnameEmailFrom,
