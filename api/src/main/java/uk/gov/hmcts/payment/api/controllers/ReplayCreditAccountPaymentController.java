@@ -35,6 +35,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import static uk.gov.hmcts.payment.api.util.LogSanitizer.sanitize;
+
 @RestController
 @Tag(name = "Replay Credit Account Payment")
 public class ReplayCreditAccountPaymentController {
@@ -142,15 +144,15 @@ public class ReplayCreditAccountPaymentController {
                 if (paymentDto != null && paymentDto.getReference() != null) {
                     String newPaymentReference = paymentDto.getReference();
                     LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT: Existing Payment Reference : {} New Payment Reference : {} CCD_CASE_NUMBER : {}",
-                        LogSanitizer.sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()), LogSanitizer.sanitize(newPaymentReference),
-                        LogSanitizer.sanitize(replayCreditAccountPaymentDTO.getCreditAccountPaymentRequest().getCcdCaseNumber()));
+                        sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()), sanitize(newPaymentReference),
+                        sanitize(replayCreditAccountPaymentDTO.getCreditAccountPaymentRequest().getCcdCaseNumber()));
                 }
             } else {
-                LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}", LogSanitizer.sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()));
+                LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}", sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()));
             }
 
         } catch (Exception exception) {
-            LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}", LogSanitizer.sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()));
+            LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}", sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()));
         }
     }
 

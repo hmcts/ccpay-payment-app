@@ -93,9 +93,9 @@ public class ServiceRequestDomainServiceImpl implements ServiceRequestDomainServ
     private final String callBackUrl;
     private final String connectionString;
 
-    private static final String topic = "ccpay-service-request-cpo-update-topic";
+    private static final String TOPIC = "ccpay-service-request-cpo-update-topic";
 
-    private String topicCardPBA = "ccpay-service-callback-topic";
+    private final String topicCardPBA = "ccpay-service-callback-topic";
 
     private final ServiceRequestDtoDomainMapper serviceRequestDtoDomainMapper;
     private final ServiceRequestDomainDataEntityMapper serviceRequestDomainDataEntityMapper;
@@ -548,7 +548,7 @@ public class ServiceRequestDomainServiceImpl implements ServiceRequestDomainServ
 
             msg = new Message(objectMapper.writeValueAsString(serviceRequestCpoDto));
 
-            topicClientCPO = new TopicClientProxy(connectionString, topic);
+            topicClientCPO = new TopicClientProxy(connectionString, TOPIC);
             LOG.info("sending message started..");
             LOG.info("Message sent: {}", msg);
             LOG.info("message content Action: {}",serviceRequestCpoDto.getAction() );
