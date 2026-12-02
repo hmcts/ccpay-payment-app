@@ -51,7 +51,9 @@ import uk.gov.hmcts.payment.api.model.PaymentStatus;
 import uk.gov.hmcts.payment.api.service.AccountService;
 import uk.gov.hmcts.payment.api.service.DelegatingPaymentService;
 import uk.gov.hmcts.payment.api.service.FeePayApportionService;
+import uk.gov.hmcts.payment.api.service.FeesService;
 import uk.gov.hmcts.payment.api.service.PaymentGroupService;
+import uk.gov.hmcts.payment.api.service.PaymentService;
 import uk.gov.hmcts.payment.api.service.ReferenceDataServiceImpl;
 import uk.gov.hmcts.payment.api.servicebus.TopicClientService;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.PaymentGroupNotFoundException;
@@ -143,6 +145,12 @@ public class ServiceRequestDomainServiceTest {
 
     @Mock
     private TopicClientService topicClientService;
+
+    @Mock
+    private FeesService feeService;
+
+    @Mock
+    private PaymentService<PaymentFeeLink, String> paymentService;
 
     @Mock
     private PBAPaymentMapper pBAPaymentMapper;
