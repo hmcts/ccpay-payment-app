@@ -112,7 +112,7 @@ public class CreditAccountPaymentController {
     @PostMapping(value = "/credit-account-payments")
     @ResponseBody
     @Transactional(rollbackFor = {LiberataIdentityException.class,NoServiceFoundException.class, GatewayTimeoutException.class})
-    public ResponseEntity<?> createCreditAccountPayment(@Valid @RequestBody CreditAccountPaymentRequest creditAccountPaymentRequest, @RequestHeader(required = false) MultiValueMap<String, String> headers) throws CheckDigitException {
+    public ResponseEntity<Object> createCreditAccountPayment(@Valid @RequestBody CreditAccountPaymentRequest creditAccountPaymentRequest, @RequestHeader(required = false) MultiValueMap<String, String> headers) throws CheckDigitException {
 
         val paymentGroupReference = paymentReference.getNext();
         /*

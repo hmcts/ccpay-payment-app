@@ -101,38 +101,40 @@ public class PBAPaymentMapper {
 
 
     private String getSurname(Payment payment, CreditAccountPaymentRequest creditAccountPaymentRequest, String paymentReference) {
-        if ( isACService(payment.getServiceType()) ){
-            val  iacServiceName = paymentService.getServiceNameByCode(IAC_SERVICE_CODE);
-            val paymentDto =  getPaymentDtoFromModel(payment, paymentReference, creditAccountPaymentRequest);
-            try {
-                val iacResponse = iacService.getIacSupplementaryInfo(List.of(paymentDto), iacServiceName);
-                val supplementaryInfo = iacResponse != null
-                        && iacResponse.getBody() != null
-                        && iacResponse.getBody().getSupplementaryInfo() != null
-                        && !iacResponse.getBody().getSupplementaryInfo().isEmpty()
-                    ? iacResponse.getBody().getSupplementaryInfo().getFirst() : null;
-                val supplementaryDetails = supplementaryInfo == null ? null : supplementaryInfo.getSupplementaryDetails();
-                val surname = supplementaryDetails == null ? null : supplementaryDetails.getSurname();
-                val ccdCaseNumber = supplementaryInfo == null ? null : supplementaryInfo.getCcdCaseNumber();
-
-                 if (StringUtils.isBlank(surname)
-                    || StringUtils.isBlank(ccdCaseNumber)) {
-                    sendEmailForMissingIacFields(paymentReference, surname, paymentDto.getCcdCaseNumber(), ccdCaseNumber);
-                    throw new IACServiceException(IAC_ERROR_MSG);
-                }
-
-                return iacResponse.getBody().getSupplementaryInfo().getFirst().getSupplementaryDetails().getSurname();
-
-            } catch (IACServiceException exception) {
-                throw exception;
-            } catch (Exception exception) {
-                LOG.error("Error occurred while fetching supplementary info from IAC service for payment reference: {}", LogSanitizer.sanitize(paymentReference), exception);
-                throw new EmailFailedException("Error occurred while fetching supplementary info from IAC service for payment reference: "
-                    + paymentReference + ". Error: " + exception.getMessage());
-            }
-        } else {
+        if (!isACService(payment.getServiceType())) {
             return NOT_APPLICABLE_IAC;
         }
+
+        val iacServiceName = paymentService.getServiceNameByCode(IAC_SERVICE_CODE);
+        val paymentDto = getPaymentDtoFromModel(payment, paymentReference, creditAccountPaymentRequest);
+        try {
+            return fetchIacSurname(paymentReference, paymentDto, iacServiceName);
+        } catch (IACServiceException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            LOG.error("Error occurred while fetching supplementary info from IAC service for payment reference: {}", LogSanitizer.sanitize(paymentReference), exception);
+            throw new EmailFailedException("Error occurred while fetching supplementary info from IAC service for payment reference: "
+                + paymentReference + ". Error: " + exception.getMessage());
+        }
+    }
+
+    private String fetchIacSurname(String paymentReference, PaymentDto paymentDto, String iacServiceName) {
+        val iacResponse = iacService.getIacSupplementaryInfo(List.of(paymentDto), iacServiceName);
+        val supplementaryInfo = iacResponse != null
+                && iacResponse.getBody() != null
+                && iacResponse.getBody().getSupplementaryInfo() != null
+                && !iacResponse.getBody().getSupplementaryInfo().isEmpty()
+            ? iacResponse.getBody().getSupplementaryInfo().getFirst() : null;
+        val supplementaryDetails = supplementaryInfo == null ? null : supplementaryInfo.getSupplementaryDetails();
+        val surname = supplementaryDetails == null ? null : supplementaryDetails.getSurname();
+        val ccdCaseNumber = supplementaryInfo == null ? null : supplementaryInfo.getCcdCaseNumber();
+
+        if (StringUtils.isBlank(surname) || StringUtils.isBlank(ccdCaseNumber)) {
+            sendEmailForMissingIacFields(paymentReference, surname, paymentDto.getCcdCaseNumber(), ccdCaseNumber);
+            throw new IACServiceException(IAC_ERROR_MSG);
+        }
+
+        return surname;
     }
 
     private void sendEmailForMissingIacFields(String paymentReference, String surname, String ccdCaseNumber, String caseReference) {
