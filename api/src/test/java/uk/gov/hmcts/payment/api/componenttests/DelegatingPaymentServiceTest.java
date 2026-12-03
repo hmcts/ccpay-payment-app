@@ -62,9 +62,9 @@ public class DelegatingPaymentServiceTest extends TestUtil {
 
         assertNotNull(result);
         result.stream().forEach(g -> {
-            assertEquals(g.getPayments().size(), 3);
+            assertEquals(3, g.getPayments().size());
             g.getPayments().stream().forEach(p -> {
-                assertEquals(p.getPaymentMethod().getName(), "card");
+                assertEquals("card", p.getPaymentMethod().getName());
             });
         });
 

@@ -4,14 +4,12 @@ import com.microsoft.azure.servicebus.IMessage;
 import com.microsoft.azure.servicebus.primitives.ServiceBusException;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
-import org.testcontainers.shaded.com.fasterxml.jackson.core.JsonProcessingException;
 import uk.gov.hmcts.payment.api.componenttests.util.PaymentsDataUtil;
 import uk.gov.hmcts.payment.api.model.Payment;
 import uk.gov.hmcts.payment.api.model.PaymentFeeLink;
@@ -22,6 +20,7 @@ import java.util.Arrays;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.MOCK;
 
 @RunWith(SpringRunner.class)
@@ -37,7 +36,7 @@ public class CallbackServiceImplTest {
     private TopicClientProxy topicClient;
 
     @Test
-    public void testCallbackService() throws ServiceBusException, InterruptedException, JsonProcessingException {
+    public void testCallbackService() throws ServiceBusException, InterruptedException {
 
         Payment payment = CardPaymentComponentTest.getPaymentsData().get(2);
         payment.setServiceCallbackUrl("serviceCallbackUrl");
@@ -47,7 +46,7 @@ public class CallbackServiceImplTest {
             .build();
         doNothing().when(topicClient).send(any(IMessage.class));
         callbackService.callback(paymentFeeLink, paymentFeeLink.getPayments().get(0));
-        Mockito.verify(topicClient).send(any());
+        verify(topicClient).send(any());
     }
 
 }

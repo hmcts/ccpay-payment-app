@@ -8,6 +8,8 @@ public class CSVUtil {
 
     private static final char DEFAULT_SEPARATOR = ',';
 
+    private CSVUtil() {}
+
     public static void writeLine(Writer w, List<String> values) throws IOException {
         writeLine(w, values, DEFAULT_SEPARATOR, ' ');
     }

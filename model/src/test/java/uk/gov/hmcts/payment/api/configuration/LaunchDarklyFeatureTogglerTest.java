@@ -9,8 +9,7 @@ import org.mockito.Mock;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.verify;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.when;
 
 @RunWith(SpringJUnit4ClassRunner.class)
@@ -28,7 +27,7 @@ public class LaunchDarklyFeatureTogglerTest {
         LDUser user = new LDUser("testUser");
         when(ldClient.boolVariation("key",user,true)).thenReturn(false);
         boolean response = launchDarklyFeatureToggler.getBooleanValue("key",true);
-        assertEquals(false,response);
+        assertFalse(response);
     }
 
 }

@@ -12,8 +12,8 @@ import uk.gov.hmcts.payment.api.model.PaymentFeeLink;
 import uk.gov.hmcts.payment.api.v1.model.UserIdSupplier;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
 
+import static java.util.Collections.singletonList;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.mockito.Mockito.when;
@@ -40,10 +40,10 @@ public class LoggingPaymentServiceTest {
         when(delegatingPaymentService.create(new PaymentServiceRequest("paymentGroupReference", "paymentReference", "description",
             "https://www.moneyclaims.service.gov.uk", "ccdCaseNumber", "caseReference",
             "GBP", "siteId", "divorce",
-            Arrays.asList(PaymentFee.feeWith().calculatedAmount(new BigDecimal(10000)).code("X0001").version("1").build()),
+            singletonList(PaymentFee.feeWith().calculatedAmount(new BigDecimal(10000)).code("X0001").version("1").build()),
             new BigDecimal("10000"), null, null, null,null)
         )).thenReturn(PaymentFeeLink.paymentFeeLinkWith().id(1)
-            .payments(Arrays.asList(Payment.paymentWith()
+            .payments(singletonList(Payment.paymentWith()
                 .id(1)
                 .amount(new BigDecimal("10000"))
                 .status("created")
@@ -51,7 +51,7 @@ public class LoggingPaymentServiceTest {
                 .currency("GBP")
                 .siteId("siteId")
                 .build()))
-            .fees(Arrays.asList(PaymentFee.feeWith()
+            .fees(singletonList(PaymentFee.feeWith()
                 .id(1)
                 .calculatedAmount(new BigDecimal("10000"))
                 .code("X0001")
@@ -62,14 +62,14 @@ public class LoggingPaymentServiceTest {
         PaymentFeeLink paymentFeeLink = loggingPaymentService.create(new PaymentServiceRequest("paymentGroupReference", "paymentReference",
             "description", "https://www.moneyclaims.service.gov.uk", "ccdCaseNumber",
             "caseReference", "GBP", "siteId", "divorce",
-            Arrays.asList(PaymentFee.feeWith().calculatedAmount(new BigDecimal(10000)).code("X0001").version("1").build()),
+            singletonList(PaymentFee.feeWith().calculatedAmount(new BigDecimal(10000)).code("X0001").version("1").build()),
             new BigDecimal("10000"), null, null, null,null)
         );
         assertNotNull(paymentFeeLink);
-        paymentFeeLink.getPayments().stream().forEach(p -> {
-            assertEquals(p.getReference(), "RC-1518-9479-8089-4415");
-            assertEquals(p.getAmount(), new BigDecimal("10000"));
-            assertEquals(p.getStatus(), "created");
+        paymentFeeLink.getPayments().forEach(p -> {
+            assertEquals("RC-1518-9479-8089-4415", p.getReference());
+            assertEquals(new BigDecimal("10000"), p.getAmount());
+            assertEquals("created", p.getStatus());
         });
     }
 }

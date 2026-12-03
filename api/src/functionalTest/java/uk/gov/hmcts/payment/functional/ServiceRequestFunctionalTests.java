@@ -2201,7 +2201,7 @@ public class ServiceRequestFunctionalTests {
                 assertThat(paymentGroupDto.getPayments().get(0).getAmount())
                     .isEqualTo(serviceRequestDto.getFees().get(0).getCalculatedAmount());
                 assertThat(paymentGroupDto.getPayments().get(0).getCcdCaseNumber()).isEqualTo(serviceRequestDto.getCcdCaseNumber());
-                assertThat(paymentGroupDto.getRemissions().size()).isEqualTo(0);
+                assertThat(paymentGroupDto.getRemissions()).isEmpty();
             }
             assertThat(paymentGroupDto.getPaymentGroupReference()).matches(SERVICE_REQUEST_REGEX_PATTERN);
             assertThat(paymentGroupDto.getFees().get(0).getCode().equals(serviceRequestDto.getFees().get(0).getCode())).isTrue();

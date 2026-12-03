@@ -86,7 +86,7 @@ public class OnlineCardPaymentFunctionalTest {
     private String paymentReference;
 
     @Before
-    public void setUp() throws Exception {
+    public void setUp() {
         if (!TOKENS_INITIALIZED) {
             User user1 = idamService.createUserWith("citizen");
             USER_TOKEN = user1.getAuthorisationToken();
@@ -200,16 +200,15 @@ public class OnlineCardPaymentFunctionalTest {
             .then().get();
 
         assertNotNull(paymentDto);
-        assertEquals(paymentDto.getAmount(), new BigDecimal("20.99"));
-        assertEquals(paymentDto.getReference(), reference[0]);
-        assertEquals(paymentDto.getExternalProvider(), "gov pay");
-        assertEquals(paymentDto.getServiceName(), "Civil Money Claims");
-        assertEquals(paymentDto.getStatus(), "Initiated");
+        assertEquals(new BigDecimal("20.99"), paymentDto.getAmount());
+        assertEquals(reference[0], paymentDto.getReference());
+        assertEquals("gov pay", paymentDto.getExternalProvider());
+        assertEquals("Civil Money Claims", paymentDto.getServiceName());
+        assertEquals("Initiated", paymentDto.getStatus());
         paymentDto.getFees().stream().forEach(f -> {
-            assertEquals(f.getVersion(), "1");
-            assertEquals(f.getCalculatedAmount(), new BigDecimal("20.99"));
+            assertEquals("1", f.getVersion());
+            assertEquals(new BigDecimal("20.99"), f.getCalculatedAmount());
         });
-
     }
 
     @Test
@@ -235,16 +234,15 @@ public class OnlineCardPaymentFunctionalTest {
             .then().get();
 
         assertNotNull(paymentDto);
-        assertEquals(paymentDto.getAmount(), new BigDecimal("215.55"));
-        assertEquals(paymentDto.getReference(), reference[0]);
-        assertEquals(paymentDto.getExternalProvider(), "gov pay");
-        assertEquals(paymentDto.getServiceName(), "Immigration and Asylum Appeals");
-        assertEquals(paymentDto.getStatus(), "Initiated");
-        paymentDto.getFees().stream().forEach(f -> {
-            assertEquals(f.getVersion(), "1");
-            assertEquals(f.getCalculatedAmount(), new BigDecimal("215.55"));
+        assertEquals(new BigDecimal("215.55"), paymentDto.getAmount());
+        assertEquals(reference[0], paymentDto.getReference());
+        assertEquals("gov pay", paymentDto.getExternalProvider());
+        assertEquals("Immigration and Asylum Appeals", paymentDto.getServiceName());
+        assertEquals("Initiated", paymentDto.getStatus());
+        paymentDto.getFees().forEach(f -> {
+            assertEquals("1", f.getVersion());
+            assertEquals(new BigDecimal("215.55"), f.getCalculatedAmount());
         });
-
     }
 
     @Test
@@ -270,14 +268,14 @@ public class OnlineCardPaymentFunctionalTest {
             .then().get();
 
         assertNotNull(paymentDto);
-        assertEquals(paymentDto.getAmount(), new BigDecimal("215.55"));
-        assertEquals(paymentDto.getReference(), reference[0]);
-        assertEquals(paymentDto.getExternalProvider(), "gov pay");
-        assertEquals(paymentDto.getServiceName(), "Adoption");
-        assertEquals(paymentDto.getStatus(), "Initiated");
-        paymentDto.getFees().stream().forEach(f -> {
-            assertEquals(f.getVersion(), "1");
-            assertEquals(f.getCalculatedAmount(), new BigDecimal("215.55"));
+        assertEquals(new BigDecimal("215.55"), paymentDto.getAmount());
+        assertEquals(reference[0], paymentDto.getReference());
+        assertEquals("gov pay", paymentDto.getExternalProvider());
+        assertEquals("Adoption", paymentDto.getServiceName());
+        assertEquals("Initiated", paymentDto.getStatus());
+        paymentDto.getFees().forEach(f -> {
+            assertEquals("1", f.getVersion());
+            assertEquals(new BigDecimal("215.55"), f.getCalculatedAmount());
         });
 
     }
@@ -305,14 +303,14 @@ public class OnlineCardPaymentFunctionalTest {
             .then().get();
 
         assertNotNull(paymentDto);
-        assertEquals(paymentDto.getAmount(), new BigDecimal("215.55"));
-        assertEquals(paymentDto.getReference(), reference[0]);
-        assertEquals(paymentDto.getExternalProvider(), "gov pay");
-        assertEquals(paymentDto.getServiceName(), "Family Private Law");
-        assertEquals(paymentDto.getStatus(), "Initiated");
-        paymentDto.getFees().stream().forEach(f -> {
-            assertEquals(f.getVersion(), "1");
-            assertEquals(f.getCalculatedAmount(), new BigDecimal("215.55"));
+        assertEquals(new BigDecimal("215.55"), paymentDto.getAmount());
+        assertEquals(reference[0], paymentDto.getReference());
+        assertEquals("gov pay", paymentDto.getExternalProvider());
+        assertEquals("Family Private Law", paymentDto.getServiceName());
+        assertEquals("Initiated", paymentDto.getStatus());
+        paymentDto.getFees().forEach(f -> {
+            assertEquals("1", f.getVersion());
+            assertEquals(new BigDecimal("215.55"), f.getCalculatedAmount());
         });
 
     }
@@ -340,8 +338,7 @@ public class OnlineCardPaymentFunctionalTest {
             .then().get();
 
 
-        /**
-         *
+        /*
          * Retrieve the payment details from govpay, and validate the payhub payment reference.
          */
         HttpHeaders headers = new HttpHeaders();
@@ -365,7 +362,7 @@ public class OnlineCardPaymentFunctionalTest {
         final String[] reference = new String[1];
 
         String ccdCaseNumber = "11115656" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
-        ;
+
         // create card payment
         List<FeeDto> fees = new ArrayList<>();
         fees.add(FeeDto.feeDtoWith().code("FEE0271").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(20))
@@ -405,11 +402,11 @@ public class OnlineCardPaymentFunctionalTest {
             .then().get();
 
         assertNotNull(paymentDto);
-        assertEquals(paymentDto.getAmount(), new BigDecimal("120"));
-        assertEquals(paymentDto.getReference(), reference[0]);
-        assertEquals(paymentDto.getExternalProvider(), "gov pay");
-        assertEquals(paymentDto.getServiceName(), "Civil Money Claims");
-        assertEquals(paymentDto.getStatus(), "Initiated");
+        assertEquals(new BigDecimal("120"), paymentDto.getAmount());
+        assertEquals(reference[0], paymentDto.getReference());
+        assertEquals("gov pay", paymentDto.getExternalProvider());
+        assertEquals("Civil Money Claims", paymentDto.getServiceName());
+        assertEquals("Initiated", paymentDto.getStatus());
 
         // TEST retrieve payments, remissions and fees by payment-group-reference
         dsl.given().userToken(USER_TOKEN_PAYMENT)
@@ -417,7 +414,7 @@ public class OnlineCardPaymentFunctionalTest {
             .when().getPaymentGroups(paymentDto.getCcdCaseNumber())
             .then().getPaymentGroups((paymentGroupsResponse -> {
                 paymentGroupsResponse.getPaymentGroups().stream()
-                    .filter(paymentGroupDto -> paymentGroupDto.getPayments().get(0).getReference().equalsIgnoreCase(paymentDto.getReference()))
+                    .filter(paymentGroupDto -> paymentGroupDto.getPayments().getFirst().getReference().equalsIgnoreCase(paymentDto.getReference()))
                     .forEach(paymentGroupDto -> {
 
                         boolean apportionFeature = featureToggler.getBooleanValue("apportion-feature", false);
