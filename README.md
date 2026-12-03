@@ -84,8 +84,8 @@ REFUNDS_API_RATE_LIMIT_TIMEOUT_DURATION   (default = 0)
 ## How to generate Liquibase yaml file
 Liquibase is used to update the database changes. Perform following steps to create and update the new yaml file. 
 
-1. cd model
-2. run command $mvn liquibase:diff
-3. this will generate a new yaml file e.g. api/src/main/resources/db/changelog/db.changelog-0.0.5.yaml
-5. Add this file to pom.xml in diffChangeLogFile section under configuration
-6. Add this file to db.changelog-master.xml's diff files list
+1. cd model.
+2. run command $mvn liquibase:diff.
+3. this will generate a new yaml file e.g. api/src/main/resources/db/changelog/db.changelog-0.0.5.yaml.
+5. Add this file to pom.xml in diffChangeLogFile section under configuration.
+6. Add this file to db.changelog-master.xml's diff files list,

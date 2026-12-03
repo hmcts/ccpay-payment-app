@@ -120,7 +120,12 @@ vault_secret() {
 
 require() {
     # require <envVarName> <vaultName> <secretName>
+    # A non-empty value already present in the environment wins, allowing a
+    # caller to override an individual secret without editing this file.
     local env_name="$1" value
+    if [ -n "${!env_name:-}" ]; then
+        return 0
+    fi
     value="$(vault_secret "$2" "$3")"
     if [ -z "$value" ]; then
         echo "WARNING: could not fetch '$3' from vault '$2' (env $1 left unset)" >&2
