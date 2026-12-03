@@ -63,7 +63,6 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -836,7 +835,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
             .andExpect(status().isOk())
             .andReturn();
 
-        PaymentGroupResponse paymentGroups = objectMapper.readValue(result.getResponse().getContentAsByteArray(), new TypeReference<PaymentGroupResponse>(){});
+        PaymentGroupResponse paymentGroups = objectMapper.readValue(result.getResponse().getContentAsByteArray(), new TypeReference<>(){});
 
         assertThat(paymentGroups.getPaymentGroups().get(0).getServiceRequestStatus()).isEqualTo("Disputed");
 
@@ -935,12 +934,10 @@ public class CaseControllerTest extends PaymentsDataUtil {
                 .ccdCaseNumber("1111222233334444")
                 .amount(BigDecimal.valueOf(50))
                 .build())
-            .collect(Collectors.toList());
-
+            .toList();
 
         RefundListDtoResponse refundListDtoResponse = RefundListDtoResponse.buildRefundListWith().refundList(refundDtoList).build();
         when(paymentRefundsService.getRefundsApprovedFromRefundService(anyString(), any())).thenReturn(refundListDtoResponse);
-
     }
 
 }

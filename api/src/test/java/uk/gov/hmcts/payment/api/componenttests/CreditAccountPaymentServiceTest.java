@@ -1,19 +1,19 @@
-package uk.gov.hmcts.payment.api.componenttests;
-
-import org.joda.time.MutableDateTime;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import org.springframework.test.annotation.DirtiesContext;
-import uk.gov.hmcts.payment.api.componenttests.util.PaymentsDataUtil;
-import uk.gov.hmcts.payment.api.model.*;
-import uk.gov.hmcts.payment.api.v1.componenttests.TestUtil;
-
-import java.util.Date;
-import java.util.List;
-
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+//package uk.gov.hmcts.payment.api.componenttests;
+//
+//import org.joda.time.MutableDateTime;
+//import org.junit.After;
+//import org.junit.Before;
+//import org.junit.Test;
+//import org.springframework.test.annotation.DirtiesContext;
+//import uk.gov.hmcts.payment.api.componenttests.util.PaymentsDataUtil;
+//import uk.gov.hmcts.payment.api.model.*;
+//import uk.gov.hmcts.payment.api.v1.componenttests.TestUtil;
+//
+//import java.util.Date;
+//import java.util.List;
+//
+//import static org.junit.Assert.assertEquals;
+//import static org.junit.Assert.assertNotNull;
 //@DirtiesContext(classMode= DirtiesContext.ClassMode.BEFORE_CLASS)
 //public class CreditAccountPaymentServiceTest extends TestUtil {
 //    private PaymentsDataUtil paymentsDataUtil;

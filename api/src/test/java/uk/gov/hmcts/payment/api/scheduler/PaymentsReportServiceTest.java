@@ -7,18 +7,15 @@ import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.invocation.InvocationOnMock;
-import org.mockito.stubbing.Answer;
 import jakarta.persistence.Tuple;
-import jakarta.persistence.TupleElement;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.ArrayList;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.stream.Collectors;
 import org.springframework.test.annotation.DirtiesContext;
 import uk.gov.hmcts.payment.api.dto.DuplicatePaymentDto;
 import uk.gov.hmcts.payment.api.dto.PaymentSearchCriteria;
@@ -36,13 +33,6 @@ import uk.gov.hmcts.payment.api.service.PaymentService;
 import uk.gov.hmcts.payment.api.util.PaymentMethodType;
 import uk.gov.hmcts.payment.api.model.Payment2Repository;
 
-
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
-
-import static org.assertj.core.api.Java6Assertions.assertThat;
-import static org.mockito.Mockito.*;
 
 @RunWith(org.mockito.junit.MockitoJUnitRunner.class)
 @DirtiesContext(classMode= DirtiesContext.ClassMode.AFTER_CLASS)

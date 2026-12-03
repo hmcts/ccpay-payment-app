@@ -18,7 +18,7 @@ import uk.gov.hmcts.payment.api.reports.config.ServiceRequestReportConfig;
 import java.time.LocalDate;
 import java.util.*;
 
-import static org.assertj.core.api.Java6Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 

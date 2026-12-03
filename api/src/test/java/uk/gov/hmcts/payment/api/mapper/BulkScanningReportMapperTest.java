@@ -1,6 +1,5 @@
 package uk.gov.hmcts.payment.api.mapper;
 
-import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.junit.MockitoJUnitRunner;
@@ -15,8 +14,6 @@ import java.util.Date;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
 @RunWith(MockitoJUnitRunner.class)
 public class BulkScanningReportMapperTest {
@@ -33,16 +30,15 @@ public class BulkScanningReportMapperTest {
                                                         .build();
         bulkScanningReportDtos.add(bulkScanningReportDto);
         List<BulkScanningReportDto> responseDtos = bulkScanningReportMapper.toBulkScanningUnallocatedReportDto(getPayments());
-        assertEquals("service-type",responseDtos.get(0).getRespServiceName());
-        assertEquals("ccd-case-number-1",responseDtos.get(0).getCcdCaseReference());
+        assertEquals("service-type", responseDtos.getFirst().getRespServiceName());
+        assertEquals("ccd-case-number-1", responseDtos.getFirst().getCcdCaseReference());
     }
 
     @Test
     public void testToBulkScanningUnallocatedReportDtoFilteringExelaPayments() {
         List<BulkScanningReportDto> responseDtos = bulkScanningReportMapper.toBulkScanningUnallocatedReportDto(getPayments());
         assertEquals(1,responseDtos.size());
-        assertEquals("ccd-case-number-1",responseDtos.get(0).getCcdCaseReference());
-
+        assertEquals("ccd-case-number-1",responseDtos.getFirst().getCcdCaseReference());
     }
 
     @Test
@@ -55,21 +51,21 @@ public class BulkScanningReportMapperTest {
                                                                             .build();
         underOverPaymentDtos.add(bulkScanningUnderOverPaymentDto);
         List<BulkScanningUnderOverPaymentDto> responseOverPaymentDtos = bulkScanningReportMapper.toSurplusAndShortfallReportdto(getPayments());
-        assertEquals("service-type",responseOverPaymentDtos.get(0).getRespServiceName());
-        assertEquals("case-reference",responseOverPaymentDtos.get(0).getCcdExceptionReference());
+        assertEquals("service-type",responseOverPaymentDtos.getFirst().getRespServiceName());
+        assertEquals("case-reference",responseOverPaymentDtos.getFirst().getCcdExceptionReference());
     }
 
     @Test
     public void testToSurplusAndShortfallReportdtoFilteringExelaPayments(){
         List<BulkScanningUnderOverPaymentDto> responseDtos = bulkScanningReportMapper.toSurplusAndShortfallReportdto(getPayments());
         assertEquals(1,responseDtos.size());
-        assertEquals("ccd-case-number-3",responseDtos.get(0).getCcdCaseReference());
+        assertEquals("ccd-case-number-3",responseDtos.getFirst().getCcdCaseReference());
     }
 
     private List<Payment> getPayments(){
-        List<Payment> payments = new ArrayList<Payment>();
-        List<PaymentAllocation> paymentAllocations1 = new ArrayList<PaymentAllocation>();
-        List<PaymentAllocation> paymentAllocations2 = new ArrayList<PaymentAllocation>();
+        List<Payment> payments = new ArrayList<>();
+        List<PaymentAllocation> paymentAllocations1 = new ArrayList<>();
+        List<PaymentAllocation> paymentAllocations2 = new ArrayList<>();
         PaymentAllocation allocation1 = PaymentAllocation.paymentAllocationWith()
             .receivingOffice("receiving-office")
             .unidentifiedReason("reason")
@@ -123,12 +119,12 @@ public class BulkScanningReportMapperTest {
         payments.add(payment2);
         payments.add(payment3);
         PaymentFee fee = PaymentFee.feeWith().feeAmount(new BigDecimal("100.00")).ccdCaseNumber("ccd-case-number").calculatedAmount(new BigDecimal("100.00")).build();
-        List<PaymentFee> paymentFees = new ArrayList<PaymentFee>();
+        List<PaymentFee> paymentFees = new ArrayList<>();
         paymentFees.add(fee);
         Remission remission = Remission.remissionWith()
             .hwfAmount(new BigDecimal("10.00"))
             .build();
-        List<Remission> remissionList = new ArrayList<Remission>();
+        List<Remission> remissionList = new ArrayList<>();
         remissionList.add(remission);
         PaymentFeeLink feeLink = PaymentFeeLink.paymentFeeLinkWith()
             .fees(paymentFees)
