@@ -1,7 +1,6 @@
 package uk.gov.hmcts.payment.api.service;
 
 import lombok.NoArgsConstructor;
-import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

@@ -3,7 +3,6 @@ package uk.gov.hmcts.payment.functional;
 import io.restassured.response.Response;
 import org.joda.time.DateTimeZone;
 import org.joda.time.LocalDateTime;
-import org.junit.After;
 import org.junit.AfterClass;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,7 +25,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
-import static org.assertj.core.api.Java6Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.springframework.http.HttpStatus.*;
 
@@ -50,8 +49,6 @@ public class CMCCardPaymentPerformanceLiberataTest {
     @Autowired
     private PaymentTestService paymentTestService;
 
-    private RestTemplate restTemplate;
-
     @Value("${gov.pay.url}")
     private String govpayUrl;
 
@@ -68,7 +65,7 @@ public class CMCCardPaymentPerformanceLiberataTest {
     private static List<String> userEmails = new ArrayList<>();
 
     // @Before
-    public void setUp() throws Exception {
+    public void setUp() {
         if (!TOKENS_INITIALIZED) {
             User user = idamService.createUserWith("citizen");
             USER_TOKEN = user.getAuthorisationToken();
@@ -108,12 +105,12 @@ public class CMCCardPaymentPerformanceLiberataTest {
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
 
         //Comparing the response size of old and new approach
-        assertThat(liberataResponseOld.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
-        assertThat(liberataResponseApproach1.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseOld.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseApproach1.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
 
         //Comparing the response of old and new approach
         Boolean compareResult = new HashSet<>(liberataResponseOld.getPayments()).equals(new HashSet<>(liberataResponseApproach1.getPayments()));
-        assertThat(compareResult).isEqualTo(true);
+        assertThat(compareResult).isTrue();
         LOG.info("Comparison of old and new api end point response of 500 card payments is same");
 
 
@@ -161,12 +158,12 @@ public class CMCCardPaymentPerformanceLiberataTest {
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
 
         //Comparing the response size of old and new approach
-        assertThat(liberataResponseOld.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
-        assertThat(liberataResponseApproach1.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseOld.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseApproach1.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
 
         //Comparing the response of old and new approach
         Boolean compareResult = new HashSet<>(liberataResponseOld.getPayments()).equals(new HashSet<>(liberataResponseApproach1.getPayments()));
-        assertThat(compareResult).isEqualTo(true);
+        assertThat(compareResult).isTrue();
         LOG.info("Comparison of old and new api end point response of 5 card payments is same");
 
 
@@ -213,12 +210,12 @@ public class CMCCardPaymentPerformanceLiberataTest {
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
 
         //Comparing the response size of old and new approach
-        assertThat(liberataResponseOld.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
-        assertThat(liberataResponseApproach1.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseOld.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseApproach1.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
 
         //Comparing the response of old and new approach
         Boolean compareResult = new HashSet<>(liberataResponseOld.getPayments()).equals(new HashSet<>(liberataResponseApproach1.getPayments()));
-        assertThat(compareResult).isEqualTo(true);
+        assertThat(compareResult).isTrue();
         LOG.info("Comparison of old and new api end point response of 800 card payment is same");
 
 
@@ -263,12 +260,12 @@ public class CMCCardPaymentPerformanceLiberataTest {
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
 
         //Comparing the response size of old and new approach
-        assertThat(liberataResponseOld.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
-        assertThat(liberataResponseApproach1.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseOld.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseApproach1.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
 
         //Comparing the response of old and new approach
         Boolean compareResult = new HashSet<>(liberataResponseOld.getPayments()).equals(new HashSet<>(liberataResponseApproach1.getPayments()));
-        assertThat(compareResult).isEqualTo(true);
+        assertThat(compareResult).isTrue();
         LOG.info("Comparison of old and new api end point response of 5 card payment is same");
 
 
@@ -313,12 +310,12 @@ public class CMCCardPaymentPerformanceLiberataTest {
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
 
         //Comparing the response size of old and new approach
-        assertThat(liberataResponseOld.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
-        assertThat(liberataResponseApproach1.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseOld.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseApproach1.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
 
         //Comparing the response of old and new approach
         Boolean compareResult = new HashSet<>(liberataResponseOld.getPayments()).equals(new HashSet<>(liberataResponseApproach1.getPayments()));
-        assertThat(compareResult).isEqualTo(true);
+        assertThat(compareResult).isTrue();
         LOG.info("Comparison of old and new api end point response of 1000 card payment is same");
 
 
@@ -363,12 +360,12 @@ public class CMCCardPaymentPerformanceLiberataTest {
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
 
         //Comparing the response size of old and new approach
-        assertThat(liberataResponseOld.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
-        assertThat(liberataResponseApproach1.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseOld.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseApproach1.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
 
         //Comparing the response of old and new approach
         Boolean compareResult = new HashSet<>(liberataResponseOld.getPayments()).equals(new HashSet<>(liberataResponseApproach1.getPayments()));
-        assertThat(compareResult).isEqualTo(true);
+        assertThat(compareResult).isTrue();
         LOG.info("Comparison of old and new api end point response of 5 card payment is same");
 
 
@@ -413,12 +410,12 @@ public class CMCCardPaymentPerformanceLiberataTest {
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
 
         //Comparing the response size of old and new approach
-        assertThat(liberataResponseOld.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
-        assertThat(liberataResponseApproach1.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseOld.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseApproach1.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
 
         //Comparing the response of old and new approach
         Boolean compareResult = new HashSet<>(liberataResponseOld.getPayments()).equals(new HashSet<>(liberataResponseApproach1.getPayments()));
-        assertThat(compareResult).isEqualTo(true);
+        assertThat(compareResult).isTrue();
         LOG.info("Comparison of old and new api end point response of 1300 card payment is same");
 
 
@@ -463,12 +460,12 @@ public class CMCCardPaymentPerformanceLiberataTest {
             .statusCode(OK.value()).extract().as(PaymentsResponse.class);
 
         //Comparing the response size of old and new approach
-        assertThat(liberataResponseOld.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
-        assertThat(liberataResponseApproach1.getPayments().size()).isGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseOld.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
+        assertThat(liberataResponseApproach1.getPayments()).hasSizeGreaterThanOrEqualTo(PaymentCount);
 
         //Comparing the response of old and new approach
         Boolean compareResult = new HashSet<>(liberataResponseOld.getPayments()).equals(new HashSet<>(liberataResponseApproach1.getPayments()));
-        assertThat(compareResult).isEqualTo(true);
+        assertThat(compareResult).isTrue();
         LOG.info("Comparison of old and new api end point response of 5 card payment is same");
 
 
@@ -513,7 +510,7 @@ public class CMCCardPaymentPerformanceLiberataTest {
 
 
         Boolean compareResult = new HashSet<>(liberataResponseOld.getPayments()).equals(new HashSet<>(liberataResponseApproach1.getPayments()));
-        assertThat(compareResult).isEqualTo(true);
+        assertThat(compareResult).isTrue();
         LOG.info("Comparison of old and new api end point response for 30 card payment is same");
 
 
