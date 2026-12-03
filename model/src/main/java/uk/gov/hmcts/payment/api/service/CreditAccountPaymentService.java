@@ -7,17 +7,15 @@ import uk.gov.hmcts.payment.api.model.Payment;
 import java.util.Date;
 import java.util.List;
 
-public interface CreditAccountPaymentService<T, I> {
+public interface CreditAccountPaymentService<T, ID> {
 
     T create(Payment creditAccount, List<PaymentFee> fees, String paymentGroupReference) throws CheckDigitException;
 
-    T retrieveByPaymentGroupReference(I id);
+    T retrieveByPaymentGroupReference(ID id);
 
-    T retrieveByPaymentReference(I id);
+    T retrieveByPaymentReference(ID id);
 
     List<T> search(Date startDate, Date endDate);
 
     void deleteByPaymentReference(String paymentReference);
-
-    Payment createOrUpdate( Payment  payment) throws CheckDigitException;
 }

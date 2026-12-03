@@ -3,7 +3,6 @@ package uk.gov.hmcts.payment.functional;
 import io.restassured.response.Response;
 import net.serenitybdd.junit.spring.integration.SpringIntegrationSerenityRunner;
 import org.apache.commons.lang3.RandomUtils;
-import org.assertj.core.api.Java6Assertions;
 import org.joda.time.DateTime;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -257,7 +256,7 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
 
         CreditAccountPaymentRequest accountPaymentRequest2 = PaymentFixture
             .aPbaPaymentRequestForProbateWithFeeCode("550.00", "FEE0002",
-                "PROBATE", "PBAFUNC12345", ccdCaseNumber,"4");
+                "PROBATE", "PBAFUNC12345", ccdCaseNumber);
 
         PaymentDto paymentDto1 = paymentTestService.postPbaPayment(USER_TOKEN, SERVICE_TOKEN, accountPaymentRequest2).then()
             .statusCode(CREATED.value()).body("status", equalTo("Success")).extract().as(PaymentDto.class);
@@ -298,7 +297,7 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture
             .aPbaPaymentRequestForProbateSinglePaymentFor2Fees("640.00",
                 "PROBATE", accountNumber,
-                "FEE0001", "90.00", "FEE0002", "550.00");
+                "FEE0001", "90.00", "FEE002", "550.00");
 
         String ccdCaseNumber = accountPaymentRequest.getCcdCaseNumber();
 
@@ -906,7 +905,7 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
 
         CreditAccountPaymentRequest accountPaymentRequest2 = PaymentFixture
             .aPbaPaymentRequestForProbateWithFeeCode("550.00", "FEE0002",
-                "PROBATE", accountNumber, ccdCaseNumber,"4");
+                "PROBATE", accountNumber, ccdCaseNumber);
 
         PaymentDto paymentDto1 = paymentTestService.postPbaPayment(USER_TOKEN, SERVICE_TOKEN, accountPaymentRequest2).then()
             .statusCode(CREATED.value()).body("status", equalTo("Success")).extract().as(PaymentDto.class);
@@ -1114,7 +1113,6 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
 
         PaymentDto paymentDto = paymentTestService.postPbaPayment(USER_TOKEN, SERVICE_TOKEN, accountPaymentRequest).then()
             .statusCode(CREATED.value()).body("status", equalTo("Success")).extract().as(PaymentDto.class);
-        String paymentReference = paymentDto.getReference();
         paymentReferences.add(paymentDto.getReference());
         paymentTestService.updateThePaymentDateByCcdCaseNumberForCertainHours(USER_TOKEN, SERVICE_TOKEN,
             ccdCaseNumber, "5");
@@ -1130,10 +1128,10 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
 
         // create retrospective remission
         final String paymentGroupReference = paymentGroupDtoOptional.get().getPaymentGroupReference();
-        final Integer feeId1 = paymentGroupDtoOptional.get().getFees().stream().findFirst().get().getId();
+        final Integer feeId = paymentGroupDtoOptional.get().getFees().stream().findFirst().get().getId();
         Response retrospectiveRemissionResponse = dsl.given().userToken(USER_TOKEN)
             .s2sToken(SERVICE_TOKEN)
-            .when().createRetrospectiveRemissionForRefund(getRetroRemissionRequest("50.00"), paymentGroupReference, feeId1)
+            .when().createRetrospectiveRemissionForRefund(getRetroRemissionRequest("50.00"), paymentGroupReference, feeId)
             .then().getResponse();
 
         assertThat(retrospectiveRemissionResponse.getStatusCode()).isEqualTo(CREATED.value());
@@ -1153,10 +1151,22 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         assertThat(refundResponseFromPost.getRefundAmount()).toString().equals("60.00");
         assertThat(refundResponseFromPost.getRefundReference()).startsWith("RF-");
 
-        // initiate a refund for the payment
-        final Integer feeId2 = paymentGroupDtoOptional.get().getFees().get(1).getId();
+        PaymentsResponse paymentsResponse = paymentTestService
+            .getReconciliationDataByCCDCaseNumber(SERVICE_TOKEN, ccdCaseNumber)
+            .then()
+            .statusCode(OK.value()).extract().as(PaymentsResponse.class);
+        Optional<PaymentDto> paymentDtoOptional
+            = paymentsResponse.getPayments().stream().findFirst();
+
+        assertThat(paymentDtoOptional.get().getAccountNumber()).isEqualTo(accountNumber);
+        assertThat(paymentDtoOptional.get().getAmount()).isEqualTo(new BigDecimal("640.00"));
+        assertThat(paymentDtoOptional.get().getCcdCaseNumber()).isEqualTo(ccdCaseNumber);
+
+        String paymentReference = paymentDtoOptional.get().getPaymentReference();
+        paymentReferences.add(paymentReference);
+        int paymentId = paymentDtoOptional.get().getFees().get(0).getId();
         PaymentRefundRequest paymentRefundRequest
-            = PaymentFixture.aRefundRequest(feeId2, "RR001", paymentReference, "90", "0");
+            = PaymentFixture.aRefundRequest(paymentId, "RR001", paymentReference, "90", "0");
         RefundResponse refundInitiatedResponse = paymentTestService.postInitiateRefund(USER_TOKEN_PAYMENTS_REFUND_REQUESTOR_ROLE,
             SERVICE_TOKEN_PAYMENT,
             paymentRefundRequest).then()
@@ -1209,25 +1219,35 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
     @Test
     public void negative_add_remission_and_submit_a_refund_for_a_pba_payment_more_than_the_account_limit() {
 
-        // Create a PBA payment where PBA0088878 is a test account with insufficient funds available
+        String accountNumber = testProps.existingAccountNumber;
+
+        // Create a PBA payment
         this.add_remisssions_and_add_refund_for_a_failed_payment("350000.00",
-            "PBA0088878",
-            "Payment request failed. PBA account Merchant PBA0088878 have insufficient funds available");
+            accountNumber,
+            "Payment request failed. PBA account CAERPHILLY COUNTY BOROUGH COUNCIL have insufficient funds available");
     }
 
     @Test
     public void negative_add_remission_and_submit_a_refund_for_a_pba_payment_with_account_deleted() {
-        // Create a PBA payment when PBAFUNC12345_DELETED  is a test account that has been deleted.
+        Assume.assumeTrue(!testProps.baseTestUrl.contains("payment-api-pr-"));
+
+        String accountNumber = testProps.deletedAccountNumber;
+
+        // Create a PBA payment
         this.add_remisssions_and_add_refund_for_a_failed_payment("100.00",
-            "PBAFUNC12345_DELETED",
+            accountNumber,
             "Your account is deleted");
     }
 
     @Test
     public void negative_add_remission_and_submit_a_refund_for_a_pba_payment_with_account_on_hold() {
-        // Create a PBA payment when PBAFUNC12345_ON_HOLD is a test account which is on hold
+        Assume.assumeTrue(!testProps.baseTestUrl.contains("payment-api-pr-"));
+
+        String accountNumber = testProps.onHoldAccountNumber;
+
+        // Create a PBA payment
         this.add_remisssions_and_add_refund_for_a_failed_payment("100.00",
-            "PBAFUNC12345_ON_HOLD",
+            accountNumber,
             "Your account is on hold");
     }
 
@@ -1801,7 +1821,7 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture
             .aPbaPaymentRequestForProbateSinglePaymentFor2Fees("640.00",
                 "PROBATE", accountNumber,
-                "FEE0001", "90.00", "FEE0002", "550.00");
+                "FEE0001", "90.00", "FEE002", "550.00");
 
         String ccdCaseNumber = accountPaymentRequest.getCcdCaseNumber();
 

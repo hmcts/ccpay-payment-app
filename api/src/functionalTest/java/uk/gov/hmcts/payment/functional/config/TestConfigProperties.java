@@ -53,12 +53,6 @@ public class TestConfigProperties {
     @Value("${payments.account.deleted.account.number}")
     public String deletedAccountNumber;
 
-    @Value("${payments.account.exceeded.account.number}")
-    public String exceededAccountNumber;
-
-    @Value("${payments.account.duplicated.account.number}")
-    public String duplicatedAccountNumber;
-
     @Value("${payments.account.probate.account.number}")
     public String probatePbaAccountNumber;
 
@@ -86,8 +80,11 @@ public class TestConfigProperties {
     @Value("${idam.paybubble.client.secret}")
     public String idamPayBubbleClientSecret;
 
-    @Value("${idam.paybubble.redirect.uri}")
-    public String idamPayBubbleClientRedirectUri;
+    @Value("${idam.rd.professional.client.id}")
+    public String idamRefDataApiClientId;
+
+    @Value("${idam.rd.professional.client.secret}")
+    public String idamRefDataApiClientSecret;
 
     @Value("${service.request.cpo.update.service.s2s.secret}")
     public String serviceRequestCpoUpdateServices2sSecret;
@@ -100,7 +97,4 @@ public class TestConfigProperties {
 
     @Value("${refund.api.url}")
     public String refundApiUrl;
-
-    @Value("${ccd.api.url}")
-    public String ccdApiUrl;
 }
