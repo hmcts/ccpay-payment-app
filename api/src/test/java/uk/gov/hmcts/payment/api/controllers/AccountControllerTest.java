@@ -91,14 +91,14 @@ public class AccountControllerTest {
     }
 
     @Test
-    public void gettingNonExistingAccountNumberReturns404() throws Exception {
+    public void gettingNonExistingAccountNumberReturns404() {
         String errorMessage = "errorMessage";
         AccountNotFoundException ex = new AccountNotFoundException(errorMessage);
         assertEquals(errorMessage, accountController.return404(ex));
     }
 
     @Test
-    public void gettingNonExistingAccountNumberReturns503() throws Exception {
+    public void gettingNonExistingAccountNumberReturns503() {
         String errorMessage = "errorMessage";
         LiberataServiceInaccessibleException ex = new LiberataServiceInaccessibleException(errorMessage);
         assertEquals(errorMessage, accountController.return503(ex));

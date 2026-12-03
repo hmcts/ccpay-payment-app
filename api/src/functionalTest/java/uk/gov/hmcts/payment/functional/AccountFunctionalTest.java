@@ -40,7 +40,7 @@ public class AccountFunctionalTest {
     private static List<String> userEmails = new ArrayList<>();
 
     @Before
-    public void setUp() throws Exception {
+    public void setUp() {
         Assume.assumeTrue(!testProps.baseTestUrl.contains("payment-api-pr-"));
         if (!TOKENS_INITIALIZED) {
             User user = idamService.createUserWith("citizen");

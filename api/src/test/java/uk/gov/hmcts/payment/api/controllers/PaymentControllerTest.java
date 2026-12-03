@@ -148,13 +148,13 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         Payment savedPayment = paymentFeeLink.getPayments().get(0);
 
         MvcResult result1 = restActions.
-            get(format("/credit-account-payments/RC-1519-9028-1909-3890"))
+            get("/credit-account-payments/RC-1519-9028-1909-3890")
             .andExpect(status().isOk())
             .andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentDto.class);
-        assertEquals(paymentDto.getCaseReference(), "caseReference");
-        assertEquals(paymentDto.getCcdCaseNumber(), "ccdCaseNumber");
+        assertEquals("caseReference", paymentDto.getCaseReference());
+        assertEquals("ccdCaseNumber", paymentDto.getCcdCaseNumber());
 
         /* -- update payment -- */
         UpdatePaymentRequest updatePaymentRequest = objectMapper.readValue(updatePaymentRequestJson().getBytes(), UpdatePaymentRequest.class);
@@ -478,7 +478,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse paymentsResponse = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentsResponse.class);
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(0);
+        assertThat(paymentsResponse.getPayments()).isEmpty();
 
     }
 
@@ -516,7 +516,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse paymentsResponse = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentsResponse.class);
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(0);
+        assertThat(paymentsResponse.getPayments()).isEmpty();
     }
 
     @Test
