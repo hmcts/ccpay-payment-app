@@ -35,8 +35,6 @@ class CpoServiceClientTest {
     private static final String RESPONDENT = "respondent";
     private static final String ORDER_REFERENCE = "orderRef123";
 
-    private RestTemplate restTemplate;
-
     private ObjectMapper objectMapper;
 
     private MockRestServiceServer mockRestServiceServer;
@@ -44,8 +42,8 @@ class CpoServiceClientTest {
     private CpoServiceClient client;
 
     @BeforeEach
-    public void setUp() {
-        restTemplate = new RestTemplate();
+    void setUp() {
+        RestTemplate restTemplate = new RestTemplate();
         mockRestServiceServer = MockRestServiceServer.bindTo(restTemplate).build();
 
         client = new CpoServiceClient(HOST_URL, restTemplate);
@@ -53,7 +51,7 @@ class CpoServiceClientTest {
     }
 
     @Test
-    public void getCasePaymentOrders() throws Exception {
+    void getCasePaymentOrders() throws Exception {
         String json = this.objectMapper
             .writeValueAsString(createCpoGetResponse());
 
@@ -75,7 +73,7 @@ class CpoServiceClientTest {
     }
 
     @Test
-    public void getCasePaymentOrdersWithCaseIdsAndNoOtherParameters() throws Exception {
+    void getCasePaymentOrdersWithCaseIdsAndNoOtherParameters() throws Exception {
         String json = this.objectMapper
             .writeValueAsString(createCpoGetResponse());
 
@@ -88,7 +86,7 @@ class CpoServiceClientTest {
     }
 
     @Test
-    public void getCasePaymentOrdersThrowsCpoBadRequestExceptionWhen400Received() {
+    void getCasePaymentOrdersThrowsCpoBadRequestExceptionWhen400Received() {
         this.mockRestServiceServer
             .expect(requestTo(HOST_URL + GET_CPO + "?case_ids=caseId1&page=1&size=2"))
             .andRespond(MockRestResponseCreators.withStatus(HttpStatus.BAD_REQUEST));
@@ -98,7 +96,7 @@ class CpoServiceClientTest {
     }
 
     @Test
-    public void getCasePaymentOrdersThrowsCpoClientExceptionWhen403Received() {
+    void getCasePaymentOrdersThrowsCpoClientExceptionWhen403Received() {
         this.mockRestServiceServer
             .expect(requestTo(HOST_URL + GET_CPO + "?case_ids=caseId1&page=1&size=2"))
             .andRespond(MockRestResponseCreators.withStatus(HttpStatus.FORBIDDEN));
@@ -108,7 +106,7 @@ class CpoServiceClientTest {
     }
 
     @Test
-    public void getCasePaymentOrdersThrowsCpoInternalServerErrorExceptionWhen502Received() {
+    void getCasePaymentOrdersThrowsCpoInternalServerErrorExceptionWhen502Received() {
         this.mockRestServiceServer
             .expect(requestTo(HOST_URL + GET_CPO + "?case_ids=caseId1&page=1&size=2"))
             .andRespond(MockRestResponseCreators.withStatus(HttpStatus.BAD_GATEWAY));
@@ -138,7 +136,7 @@ class CpoServiceClientTest {
     }
 
     @AfterEach
-    public void tearDown() {
+    void tearDown() {
         this.mockRestServiceServer.verify();
     }
 }
