@@ -56,12 +56,14 @@ public class LiberataRealTimeAPI {
             LOG.warn("Using cached token. Token expires at: {}", cachedToken.getExpiresIn());
             return cachedToken;
         }
+        LOG.warn("Cached token is null or expired. Fetching new token from Liberata.");
         cachedToken = fetchNewToken();
         return cachedToken;
     }
 
     @Cacheable(value = "liberataToken", sync = true)
     public TokenResponse getValidToken() {
+        LOG.warn("Invoking getValidToken. Checking if cached token is valid or needs refresh.");
         val  token = getToken();
         return token.isExpired() ? refreshToken() : token;
     }
