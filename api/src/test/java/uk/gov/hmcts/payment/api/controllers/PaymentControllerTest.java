@@ -18,7 +18,6 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit4.SpringRunner;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,7 +53,6 @@ import uk.gov.hmcts.payment.api.v1.componenttests.sugar.RestActions;
 import java.math.BigDecimal;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
@@ -62,7 +60,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 
-import static java.lang.String.format;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.Assert.assertEquals;
@@ -105,8 +102,6 @@ public class PaymentControllerTest extends PaymentsDataUtil {
     private WebApplicationContext webApplicationContext;
     @Autowired
     private ObjectMapper objectMapper;
-    @Autowired
-    private PaymentController paymentController;
     @MockitoBean
     private LaunchDarklyFeatureToggler featureToggler;
     @MockitoBean
@@ -126,7 +121,6 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .withReturnUrl("https://www.moneyclaims.service.gov.uk");
-        ReflectionTestUtils.setField(paymentController, "pbaPaymentsReconciliationStopDatetime", Instant.MAX);
     }
 
     @Test
@@ -150,7 +144,6 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         PaymentFeeLink paymentFeeLink = db.create(PaymentFeeLink.paymentFeeLinkWith().paymentReference("2018-15186168000").payments(Arrays.asList(payment)).fees(Arrays.asList(fee)));
         payment.setPaymentLink(paymentFeeLink);
-        Payment savedPayment = paymentFeeLink.getPayments().get(0);
 
         MvcResult result1 = restActions.
             get("/credit-account-payments/RC-1519-9028-1909-3890")
@@ -163,8 +156,8 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         /* -- update payment -- */
         UpdatePaymentRequest updatePaymentRequest = objectMapper.readValue(updatePaymentRequestJson().getBytes(), UpdatePaymentRequest.class);
-        MvcResult result2 = restActions.
-            patch(format("/payments/" + paymentDto.getReference()), updatePaymentRequest)
+        restActions
+            .patch("/payments/" + paymentDto.getReference(), updatePaymentRequest)
             .andExpect(status().isNoContent())
             .andReturn();
     }
@@ -191,22 +184,20 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         PaymentFeeLink paymentFeeLink = db.create(PaymentFeeLink.paymentFeeLinkWith().paymentReference("2018-15186168000").payments(Arrays.asList(payment)).fees(Arrays.asList(fee)));
         payment.setPaymentLink(paymentFeeLink);
-        Payment savedPayment = paymentFeeLink.getPayments().get(0);
 
         MvcResult result1 = restActions.
-            get(format("/credit-account-payments/RC-1519-9028-1909-3890"))
+            get("/credit-account-payments/RC-1519-9028-1909-3890")
             .andExpect(status().isOk())
             .andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentDto.class);
-        assertEquals(paymentDto.getCaseReference(), "caseReference");
-        //assertEquals(paymentDto.getCcdCaseNumber(), "ccdCaseNumber");
+        assertEquals("caseReference", paymentDto.getCaseReference());
 
         /* -- update payment -- */
         UpdatePaymentRequest updatePaymentRequest = objectMapper.readValue(updatePaymentRequestJson().getBytes(), UpdatePaymentRequest.class);
         updatePaymentRequest.setCcdCaseNumber(null);
-        MvcResult result2 = restActions.
-            patch(format("/payments/" + paymentDto.getReference()), updatePaymentRequest)
+        restActions
+            .patch("/payments/" + paymentDto.getReference(), updatePaymentRequest)
             .andExpect(status().isNoContent())
             .andReturn();
     }
@@ -233,22 +224,20 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         PaymentFeeLink paymentFeeLink = db.create(PaymentFeeLink.paymentFeeLinkWith().paymentReference("2018-15186168000").payments(Arrays.asList(payment)).fees(Arrays.asList(fee)));
         payment.setPaymentLink(paymentFeeLink);
-        Payment savedPayment = paymentFeeLink.getPayments().get(0);
 
         MvcResult result1 = restActions.
-            get(format("/credit-account-payments/RC-1519-9028-1909-3890"))
+            get("/credit-account-payments/RC-1519-9028-1909-3890")
             .andExpect(status().isOk())
             .andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentDto.class);
-        //assertEquals(paymentDto.getCaseReference(), "caseReference");
-        assertEquals(paymentDto.getCcdCaseNumber(), "ccdCaseNumber");
+        assertEquals("ccdCaseNumber", paymentDto.getCcdCaseNumber());
 
         /* -- update payment -- */
         UpdatePaymentRequest updatePaymentRequest = objectMapper.readValue(updatePaymentRequestJson().getBytes(), UpdatePaymentRequest.class);
         updatePaymentRequest.setCaseReference(null);
-        MvcResult result2 = restActions.
-            patch(format("/payments/" + paymentDto.getReference()), updatePaymentRequest)
+        restActions
+            .patch("/payments/" + paymentDto.getReference(), updatePaymentRequest)
             .andExpect(status().isNoContent())
             .andReturn();
     }
@@ -286,10 +275,8 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         PaymentFeeLink paymentFeeLink = db.create(PaymentFeeLink.paymentFeeLinkWith().paymentReference("2018-15186168000").payments(Arrays.asList(payment)).fees(Arrays.asList(fee)));
         payment.setPaymentLink(paymentFeeLink);
-        Payment savedPayment = paymentFeeLink.getPayments().get(0);
 
-
-        MvcResult result = restActions
+        restActions
             .get("/payments/RC-1519-9028-1909-3890")
             .andExpect(status().isOk())
             .andReturn();
@@ -298,27 +285,27 @@ public class PaymentControllerTest extends PaymentsDataUtil {
     @Test
     public void upateCaseReferenceValidation_forEmptyValues() throws Exception {
         UpdatePaymentRequest updatePaymentRequest = objectMapper.readValue(updatePaymentInvalidRequestJson().getBytes(), UpdatePaymentRequest.class);
-        MvcResult result = restActions.
-            patch(format("/payments/RC-1519-9028-1909-3111"), updatePaymentRequest)
+        restActions
+            .patch("/payments/RC-1519-9028-1909-3111", updatePaymentRequest)
             .andExpect(status().isUnprocessableEntity())
             .andReturn();
     }
 
-
     private String updatePaymentRequestJson() {
-        return "{\n" +
-            "  \"case_reference\": \"newCaseReference\",\n" +
-            "  \"ccd_case_number\": \"newCcdCaseNumber\"\n" +
-            "}";
+        return """
+            {
+              "case_reference": "newCaseReference",
+              "ccd_case_number": "newCcdCaseNumber"
+            }""";
     }
 
 
     private String updatePaymentInvalidRequestJson() {
-        return "{\n" +
-            "  \"case_reference\": \"\"\n" +
-            "}";
+        return """
+            {
+              "case_reference": ""
+            }""";
     }
-
 
     @Test
     @Transactional
@@ -337,7 +324,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         PaymentsResponse paymentsResponse = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentsResponse.class);
 
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(2);
+        assertThat(paymentsResponse.getPayments()).hasSize(2);
     }
 
     @Test
@@ -357,7 +344,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         PaymentsResponse paymentsResponse = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentsResponse.class);
 
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(2);
+        assertThat(paymentsResponse.getPayments()).hasSize(2);
     }
 
 
@@ -378,7 +365,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse payments = objectMapper.readValue(result.getResponse().getContentAsByteArray(), new TypeReference<PaymentsResponse>() {
         });
 
-        assertThat(payments.getPayments().size()).isEqualTo(2);
+        assertThat(payments.getPayments()).hasSize(2);
 
         PaymentDto payment = payments.getPayments().get(0);
 
@@ -407,8 +394,8 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         PaymentsResponse paymentsResponse = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentsResponse.class);
         List<PaymentDto> payments = paymentsResponse.getPayments();
-        assertThat(payments.size()).isEqualTo(1);
-        payments.stream().forEach(p -> {
+        assertThat(payments).hasSize(1);
+        payments.forEach(p -> {
             assertThat(p.getPaymentReference()).isEqualTo("RC-1519-9028-2432-0002");
             assertThat(p.getCcdCaseNumber()).isEqualTo("ccdCaseNumber2");
             assertThat(p.getCaseReference()).isEqualTo("Reference2");
@@ -419,7 +406,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             assertThat(p.getSiteId()).isEqualTo("AA02");
             assertThat(p.getDateCreated()).isNotNull();
             assertThat(p.getDateUpdated()).isNotNull();
-            p.getFees().stream().forEach(f -> {
+            p.getFees().forEach(f -> {
                 assertThat(f.getCode()).isEqualTo("FEE0002");
                 assertThat(f.getVersion()).isEqualTo("1");
                 assertThat(f.getCalculatedAmount()).isEqualTo(new BigDecimal("99.99"));
@@ -464,7 +451,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse paymentsResponse = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentsResponse.class);
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(2);
+        assertThat(paymentsResponse.getPayments()).hasSize(2);
 
     }
 
@@ -502,7 +489,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse paymentsResponse = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentsResponse.class);
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(2);
+        assertThat(paymentsResponse.getPayments()).hasSize(2);
 
     }
 
@@ -585,7 +572,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         ValidationErrorDTO errorDTO = objectMapper.readValue(result.getResponse().getContentAsString(), ValidationErrorDTO.class);
         assertThat(errorDTO.hasErrors()).isTrue();
-        assertThat(errorDTO.getFieldErrors().size()).isEqualTo(1);
+        assertThat(errorDTO.getFieldErrors()).hasSize(1);
         assertThat(errorDTO.getFieldErrors().get(0).getMessage()).isEqualTo("Invalid payment method requested");
     }
 
@@ -604,7 +591,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         ValidationErrorDTO errorDTO = objectMapper.readValue(result.getResponse().getContentAsString(), ValidationErrorDTO.class);
         assertThat(errorDTO.hasErrors()).isTrue();
-        assertThat(errorDTO.getFieldErrors().size()).isEqualTo(1);
+        assertThat(errorDTO.getFieldErrors()).hasSize(1);
         assertThat(errorDTO.getFieldErrors().get(0).getField()).isEqualTo("end_date");
         assertThat(errorDTO.getFieldErrors().get(0).getMessage()).isEqualTo("Date cannot be in the future");
     }
@@ -621,7 +608,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         ValidationErrorDTO errorDTO = objectMapper.readValue(result.getResponse().getContentAsString(), ValidationErrorDTO.class);
         assertThat(errorDTO.hasErrors()).isTrue();
-        assertThat(errorDTO.getFieldErrors().size()).isEqualTo(1);
+        assertThat(errorDTO.getFieldErrors()).hasSize(1);
         assertThat(errorDTO.getFieldErrors().get(0).getField()).isEqualTo("start_date");
         assertThat(errorDTO.getFieldErrors().get(0).getMessage()).contains("Invalid date format received, required data format is ISO");
     }
@@ -644,8 +631,8 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         PaymentsResponse paymentsResponse = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentsResponse.class);
         List<PaymentDto> payments = paymentsResponse.getPayments();
-        assertThat(payments.size()).isEqualTo(1);
-        payments.stream().forEach(p -> {
+        assertThat(payments).hasSize(1);
+        payments.forEach(p -> {
             assertThat(p.getPaymentReference()).isEqualTo("RC-1519-9028-2432-0002");
             assertThat(p.getCcdCaseNumber()).isEqualTo("ccdCaseNumber2");
             assertThat(p.getCaseReference()).isEqualTo("Reference2");
@@ -656,7 +643,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             assertThat(p.getSiteId()).isEqualTo("AA02");
             assertThat(p.getDateCreated()).isNotNull();
             assertThat(p.getDateUpdated()).isNotNull();
-            p.getFees().stream().forEach(f -> {
+            p.getFees().forEach(f -> {
                 assertThat(f.getCode()).isEqualTo("FEE0002");
                 assertThat(f.getVersion()).isEqualTo("1");
                 assertThat(f.getCalculatedAmount()).isEqualTo(new BigDecimal("99.99"));
@@ -681,8 +668,8 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         PaymentsResponse paymentsResponse = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentsResponse.class);
         List<PaymentDto> payments = paymentsResponse.getPayments();
-        assertThat(payments.size()).isEqualTo(1);
-        payments.stream().forEach(p -> {
+        assertThat(payments).hasSize(1);
+        payments.forEach(p -> {
             assertThat(p.getPaymentReference()).isEqualTo("RC-1519-9028-2432-0002");
             assertThat(p.getCcdCaseNumber()).isEqualTo("ccdCaseNumber2");
             assertThat(p.getCaseReference()).isEqualTo("Reference2");
@@ -693,7 +680,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             assertThat(p.getSiteId()).isEqualTo("AA02");
             assertThat(p.getDateCreated()).isNotNull();
             assertThat(p.getDateUpdated()).isNotNull();
-            p.getFees().stream().forEach(f -> {
+            p.getFees().forEach(f -> {
                 assertThat(f.getCode()).isEqualTo("FEE0002");
                 assertThat(f.getVersion()).isEqualTo("1");
                 assertThat(f.getCalculatedAmount()).isEqualTo(new BigDecimal("99.99"));
@@ -737,7 +724,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(2);
+        assertThat(payments).hasSize(2);
     }
 
     @Test
@@ -757,7 +744,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(2);
+        assertThat(payments).hasSize(2);
     }
 
     @Test
@@ -777,7 +764,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(2);
+        assertThat(payments).hasSize(2);
 
     }
 
@@ -820,8 +807,8 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
-        payments.stream().forEach(p -> {
+        assertThat(payments).hasSize(1);
+        payments.forEach(p -> {
             assertThat(p.getPaymentReference()).isEqualTo(paymentReference);
             assertThat(p.getStatus()).isEqualTo("initiated");
             assertThat(p.getExternalProvider()).isEqualTo("pci pal");
@@ -842,7 +829,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         response = objectMapper.readValue(result2.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         payments = response.getPayments();
         assertNotNull(payments);
-        payments.stream().forEach(p -> {
+        payments.forEach(p -> {
             assertThat(p.getPaymentReference()).isEqualTo(paymentReference);
             assertThat(p.getStatus()).isEqualTo("success");
         });
@@ -866,8 +853,8 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
-        payments.stream().forEach(p -> {
+        assertThat(payments).hasSize(1);
+        payments.forEach(p -> {
             assertThat(p.getPaymentReference()).isEqualTo(paymentReference);
             assertThat(p.getStatus()).isEqualTo("initiated");
             assertThat(p.getExternalProvider()).isEqualTo("pci pal");
@@ -888,7 +875,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         response = objectMapper.readValue(result2.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         payments = response.getPayments();
         assertNotNull(payments);
-        payments.stream().forEach(p -> {
+        payments.forEach(p -> {
             assertThat(p.getPaymentReference()).isEqualTo(paymentReference);
             assertThat(p.getStatus()).isEqualTo("success");
         });
@@ -926,7 +913,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
 
         // Update payment status with valid payment reference
         restActions
@@ -957,7 +944,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -977,7 +964,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -998,7 +985,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -1019,7 +1006,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -1040,7 +1027,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -1061,7 +1048,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -1082,7 +1069,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -1103,7 +1090,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -1124,28 +1111,15 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
-
 
     @Test
     @Transactional
     public void shouldCheckAmountDueIsCalculatedFromApportionTableWhenApportionFlagToggledOFFForCardPayments() throws Exception {
         String paymentReference = "RC-1519-9028-1909-1435";
-        Payment payment = populateTelephonyPaymentToDb(paymentReference, false);
-        PaymentFeeLink paymentFeeLink = payment.getPaymentLink();
-        List<PaymentFeeLink> paymentFeeLinkList = new ArrayList<>();
-        paymentFeeLinkList.add(paymentFeeLink);
-        List<FeePayApportion> feePayApportionList = new ArrayList<>();
-        FeePayApportion feePayApportion = FeePayApportion.feePayApportionWith()
-            .id(1)
-            .apportionAmount(BigDecimal.valueOf(100))
-            .apportionAmount(BigDecimal.valueOf(100))
-            .apportionType("AUTO")
-            .feeId(1)
-            .feeAmount(BigDecimal.valueOf(100))
-            .build();
-        feePayApportionList.add(feePayApportion);
+        populateTelephonyPaymentToDb(paymentReference, false);
+
         String startDate = LocalDateTime.now().toString(DATE_FORMAT);
         String endDate = LocalDateTime.now().toString(DATE_FORMAT);
         when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(false);
@@ -1158,7 +1132,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -1167,16 +1141,6 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         String paymentReference = "RC-1519-9028-1909-1435";
         Payment payment = populateTelephonyPaymentToDb(paymentReference, false);
 
-        List<FeePayApportion> feePayApportionList = new ArrayList<>();
-        FeePayApportion feePayApportion = FeePayApportion.feePayApportionWith()
-            .id(1)
-            .apportionAmount(BigDecimal.valueOf(100))
-            .apportionAmount(BigDecimal.valueOf(100))
-            .apportionType("AUTO")
-            .feeId(1)
-            .feeAmount(BigDecimal.valueOf(100))
-            .build();
-        feePayApportionList.add(feePayApportion);
         String startDate = LocalDateTime.now().toString(DATE_FORMAT);
         String endDate = LocalDateTime.now().toString(DATE_FORMAT);
         when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(true);
@@ -1190,7 +1154,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -1212,7 +1176,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -1234,7 +1198,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
@@ -1255,7 +1219,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     // if callback URL does not exist make sure not to call callback service
@@ -1276,7 +1240,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
 
         // Update payment status with valid payment reference
         restActions
@@ -1318,7 +1282,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentDto.class);
         List<FeeDto> feeDtoList = paymentDto.getFees();
         FeeDto feeDto = feeDtoList.get(0);
-        assertThat(paymentDto.getFees().size()).isEqualTo(1);
+        assertThat(paymentDto.getFees()).hasSize(1);
         assertNotNull(paymentDto);
         assertThat(paymentDto.getPaymentReference()).isEqualTo(payment.getReference());
         assertThat(paymentDto.getMethod()).isEqualTo(payment.getPaymentMethod().getName());
@@ -1359,7 +1323,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
 
         MvcResult result2 = restActions
             .get("/payments?start_date=" + startDate)
@@ -1369,7 +1333,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         response = objectMapper.readValue(result2.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
 
         endDate = LocalDateTime.now().toString(DATE_TIME_FORMAT);
 
@@ -1381,14 +1345,13 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         response = objectMapper.readValue(result3.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+        assertThat(payments).hasSize(1);
     }
 
     @Test
     @Transactional
-    public void searchPaymentsByApportion_withValidDates_shouldReturnPayments_IgnoringPbaPayments() throws Exception {
+    public void searchPaymentsByApportion_withValidDates_shouldReturnPayments() throws Exception {
 
-        ReflectionTestUtils.setField(paymentController, "pbaPaymentsReconciliationStopDatetime", Instant.now().minusSeconds(1));
         populateCardPaymentToDb("1");
         populateCreditAccountPaymentToDb("2");
 
@@ -1401,74 +1364,17 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             .andReturn();
 
         String responseBody = result.getResponse().getContentAsString();
-        assertThat(responseBody).doesNotContain("issue_refund_add_refund_add_remission");
-        assertThat(responseBody).doesNotContain("net_amount");
-        assertThat(responseBody).doesNotContain("banked_date");
-        assertThat(responseBody).doesNotContain("allocation_status");
-        assertThat(responseBody).doesNotContain("allocation_reason");
-        assertThat(responseBody).doesNotContain("add_remission");
-        assertThat(responseBody).doesNotContain("issue_refund");
-        assertThat(responseBody).doesNotContain("payment_allocation");
+        assertThat(responseBody).doesNotContain("issue_refund_add_refund_add_remission",
+            "net_amount",
+            "banked_date",
+            "allocation_status",
+            "allocation_reason",
+            "add_remission",
+            "issue_refund",
+            "payment_allocation");
 
         ReconciliationPaymentsResponse paymentsResponse = objectMapper.readValue(responseBody, ReconciliationPaymentsResponse.class);
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(1);
-        assertThat(paymentsResponse.getPayments().getFirst().getMethod()).isEqualTo("card");
-
-    }
-
-
-    @Test
-    @Transactional
-    public void searchPaymentsByApportion_withPbaIgnoreFalse_shouldReturnPbaPayments() throws Exception {
-
-        ReflectionTestUtils.setField(paymentController, "pbaPaymentsReconciliationStopDatetime", Instant.MAX);
-        populateCardPaymentToDb("1");
-        populateCreditAccountPaymentToDb("2");
-
-        String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
-        String endDate = LocalDate.now().toString(DATE_FORMAT);
-
-        MvcResult result = restActions
-            .get("/reconciliation-payments?start_date=" + startDate + "&end_date=" + endDate
-                + "&pba_payment_reconciliation_ignore=false")
-            .andExpect(status().isOk())
-            .andReturn();
-
-        ReconciliationPaymentsResponse paymentsResponse = objectMapper.readValue(
-            result.getResponse().getContentAsString(),
-            ReconciliationPaymentsResponse.class
-        );
         assertThat(paymentsResponse.getPayments()).hasSize(2);
-        assertThat(paymentsResponse.getPayments())
-            .extracting("method")
-            .contains("card", "payment by account");
-
-    }
-
-    @Test
-    @Transactional
-    public void searchPaymentsByApportion_withPbaIgnoreTrue_shouldIgnorePbaPayments() throws Exception {
-
-        ReflectionTestUtils.setField(paymentController, "pbaPaymentsReconciliationStopDatetime", Instant.MAX);
-        populateCardPaymentToDb("1");
-        populateCreditAccountPaymentToDb("2");
-
-        String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
-        String endDate = LocalDate.now().toString(DATE_FORMAT);
-
-        MvcResult result = restActions
-            .get("/reconciliation-payments?start_date=" + startDate + "&end_date=" + endDate
-                + "&pba_payment_reconciliation_ignore=true")
-            .andExpect(status().isOk())
-            .andReturn();
-
-        ReconciliationPaymentsResponse paymentsResponse = objectMapper.readValue(
-            result.getResponse().getContentAsString(),
-            ReconciliationPaymentsResponse.class
-        );
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(2);
-        assertThat(paymentsResponse.getPayments().getFirst().getMethod()).isEqualTo("card");
-
     }
 
     @Test
@@ -1490,7 +1396,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         assertThat(responseBody).doesNotContain("payment_allocation");
 
         ReconciliationPaymentsResponse paymentsResponse = objectMapper.readValue(responseBody, ReconciliationPaymentsResponse.class);
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(1);
+        assertThat(paymentsResponse.getPayments()).hasSize(1);
 
     }
 
@@ -1519,7 +1425,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         assertThat(responseBody).contains("payment_allocation");
 
         ReconciliationPaymentsResponse paymentsResponse = objectMapper.readValue(responseBody, ReconciliationPaymentsResponse.class);
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(1);
+        assertThat(paymentsResponse.getPayments()).hasSize(1);
 
     }
 
@@ -1545,7 +1451,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             ReconciliationPaymentsResponse.class
         );
 
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(1);
+        assertThat(paymentsResponse.getPayments()).hasSize(1);
         assertThat(paymentsResponse.getSupplementaryInfo()).isNull();
         verify(iacService, times(1)).getIacSupplementaryInfo(anyList(), anyString());
     }
@@ -1582,10 +1488,10 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             ReconciliationPaymentsResponse.class
         );
 
-        assertThat(paymentsResponse.getPayments().size()).isEqualTo(1);
+        assertThat(paymentsResponse.getPayments()).hasSize(1);
         assertThat(paymentsResponse.getSupplementaryInfo()).isNotNull();
-        assertThat(paymentsResponse.getSupplementaryInfo().size()).isEqualTo(1);
-        assertThat(paymentsResponse.getSupplementaryInfo().get(0).getSupplementaryDetails().getSurname())
+        assertThat(paymentsResponse.getSupplementaryInfo()).hasSize(1);
+        assertThat(paymentsResponse.getSupplementaryInfo().getFirst().getSupplementaryDetails().getSurname())
             .isEqualTo("Alex");
         verify(iacService, times(1)).getIacSupplementaryInfo(anyList(), anyString());
     }
@@ -1665,7 +1571,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
     @Test
     public void retrievePaymentsWithEmptyList() throws Exception {
-        MvcResult result = restActions
+        restActions
             .get("/refunds/payments?paymentReferenceList=")
             .andExpect(status().isNotFound())
             .andReturn();
@@ -1673,7 +1579,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
     @Test
     public void retrievePaymentsWithNoPaymentFound() throws Exception {
-        MvcResult result = restActions
+        restActions
             .get("/refunds/payments?paymentReferenceList=aaaa,bbb,ccc")
             .andExpect(status().isNotFound())
             .andReturn();

@@ -52,7 +52,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.Collectors;
 
 import static org.assertj.core.util.Files.newFile;
 import static org.mockito.Mockito.when;
@@ -69,7 +68,6 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 @Transactional
 public class ReplayCreditAccountPaymentControllerTest extends PaymentsDataUtil {
 
-    private final static String PAYMENT_REFERENCE_REFEX = "^[RC-]{3}(\\w{4}-){3}(\\w{4})";
     private static final String USER_ID = UserResolverBackdoor.AUTHENTICATED_USER_ID;
     @Autowired
     protected ServiceResolverBackdoor serviceRequestAuthorizer;
@@ -137,26 +135,26 @@ public class ReplayCreditAccountPaymentControllerTest extends PaymentsDataUtil {
             MockMultipartFile csvFile = new MockMultipartFile("csvFile", "paymentsToReplay.csv", "text/csv",
                 new FileInputStream(new File("src/test/resources/paymentsToReplay.csv")));
 
-            MvcResult result = restActions
+            restActions
                 .postWithMultiPartFileData("/replay-credit-account-payments",
                     csvFile, "isReplayPBAPayments", "true")
                 .andExpect(status().isOk())
                 .andReturn();
 
-            csvParseMap.entrySet().stream().forEach(entry -> {
-                List<Payment> paymentList = db.findByCcdCaseNumber(entry.getValue().getCcdCaseNumber());
+            csvParseMap.forEach((key, value) -> {
+                List<Payment> paymentList = db.findByCcdCaseNumber(value.getCcdCaseNumber());
 
                 Assert.assertEquals(2, paymentList.size());
 
-                Payment existingPayment = paymentList
-                    .stream()
-                    .filter(payment -> payment.getReference().equalsIgnoreCase(entry.getKey())).collect(Collectors.toList())
-                    .get(0);
+                Payment existingPayment = paymentList.stream()
+                    .filter(payment -> payment.getReference().equalsIgnoreCase(key))
+                    .findFirst()
+                    .orElseThrow();
 
-                Payment newPayment = paymentList
-                    .stream()
-                    .filter(payment -> !payment.getReference().equalsIgnoreCase(entry.getKey())).collect(Collectors.toList())
-                    .get(0);
+                Payment newPayment = paymentList.stream()
+                    .filter(payment -> !payment.getReference().equalsIgnoreCase(key))
+                    .findFirst()
+                    .orElseThrow();
 
                 //existing payment should be failed
                 Assert.assertEquals("failed", existingPayment.getPaymentStatus().getName());
@@ -169,19 +167,19 @@ public class ReplayCreditAccountPaymentControllerTest extends PaymentsDataUtil {
 
                 //Check for each Request Fields & New Payment Fields
 
-                Assert.assertEquals(entry.getValue().getAmount(), newPayment.getAmount());
-                Assert.assertEquals(entry.getValue().getCcdCaseNumber(), newPayment.getCcdCaseNumber());
-                Assert.assertEquals(entry.getValue().getAccountNumber().replace("\"", ""), newPayment.getPbaNumber());
-                Assert.assertEquals(entry.getValue().getDescription(), newPayment.getDescription());
-                Assert.assertEquals(entry.getValue().getCaseReference().replace("\"", ""), newPayment.getCaseReference());
-                Assert.assertEquals(entry.getValue().getService(), newPayment.getServiceType());
-                Assert.assertEquals(entry.getValue().getCurrency().getCode(), newPayment.getCurrency());
-                Assert.assertEquals(entry.getValue().getCustomerReference(), newPayment.getCustomerReference());
-                Assert.assertEquals(entry.getValue().getOrganisationName().replace("\"", ""), newPayment.getOrganisationName());
-                Assert.assertEquals(entry.getValue().getSiteId(), newPayment.getSiteId());
-                Assert.assertEquals(entry.getValue().getFees().get(0).getCode(), newPayment.getPaymentLink().getFees().get(0).getCode());
-                Assert.assertEquals(entry.getValue().getFees().get(0).getCalculatedAmount(), newPayment.getPaymentLink().getFees().get(0).getCalculatedAmount());
-                Assert.assertEquals(entry.getValue().getFees().get(0).getVersion(), newPayment.getPaymentLink().getFees().get(0).getVersion());
+                Assert.assertEquals(value.getAmount(), newPayment.getAmount());
+                Assert.assertEquals(value.getCcdCaseNumber(), newPayment.getCcdCaseNumber());
+                Assert.assertEquals(value.getAccountNumber().replace("\"", ""), newPayment.getPbaNumber());
+                Assert.assertEquals(value.getDescription(), newPayment.getDescription());
+                Assert.assertEquals(value.getCaseReference().replace("\"", ""), newPayment.getCaseReference());
+                Assert.assertEquals(value.getService(), newPayment.getServiceType());
+                Assert.assertEquals(value.getCurrency().getCode(), newPayment.getCurrency());
+                Assert.assertEquals(value.getCustomerReference(), newPayment.getCustomerReference());
+                Assert.assertEquals(value.getOrganisationName().replace("\"", ""), newPayment.getOrganisationName());
+                Assert.assertEquals(value.getSiteId(), newPayment.getSiteId());
+                Assert.assertEquals(value.getFees().getFirst().getCode(), newPayment.getPaymentLink().getFees().getFirst().getCode());
+                Assert.assertEquals(value.getFees().getFirst().getCalculatedAmount(), newPayment.getPaymentLink().getFees().getFirst().getCalculatedAmount());
+                Assert.assertEquals(value.getFees().getFirst().getVersion(), newPayment.getPaymentLink().getFees().getFirst().getVersion());
 
             });
         } finally {
@@ -211,30 +209,31 @@ public class ReplayCreditAccountPaymentControllerTest extends PaymentsDataUtil {
             MockMultipartFile csvFile = new MockMultipartFile("csvFile", "paymentsToFailed.csv", "text/csv",
                 new FileInputStream(new File("src/test/resources/paymentsToFailed.csv")));
 
-            MvcResult result = restActions
+            restActions
                 .postWithMultiPartFileData("/replay-credit-account-payments",
                     csvFile, "isReplayPBAPayments", "false")
                 .andExpect(status().isOk())
                 .andReturn();
 
-            csvParseMap.entrySet().stream().forEach(entry -> {
-                List<Payment> paymentList = db.findByCcdCaseNumber(entry.getValue().getCcdCaseNumber());
+            csvParseMap.forEach((key, value) -> {
+                List<Payment> paymentList = db.findByCcdCaseNumber(value.getCcdCaseNumber());
 
-                Assert.assertEquals(paymentList.size(), 1);
+                Assert.assertEquals(1, paymentList.size());
 
                 Payment existingPayment = paymentList
                     .stream()
-                    .filter(payment -> payment.getReference().equalsIgnoreCase(entry.getKey())).collect(Collectors.toList())
-                    .get(0);
+                    .filter(payment -> payment.getReference().equalsIgnoreCase(key))
+                    .findFirst()
+                    .orElseThrow();
 
                 //existing payment should be failed
                 Assert.assertEquals("failed", existingPayment.getPaymentStatus().getName());
 
                 //Status history should contain message as System Failure. Not charged
-                Assert.assertEquals("System Failure. Not charged", existingPayment.getStatusHistories().get(0).getMessage());
+                Assert.assertEquals("System Failure. Not charged", existingPayment.getStatusHistories().getFirst().getMessage());
 
                 //Status History table status should be also failed
-                Assert.assertEquals("failed", existingPayment.getStatusHistories().get(0).getStatus());
+                Assert.assertEquals("failed", existingPayment.getStatusHistories().getFirst().getStatus());
             });
         } finally {
             //Delete test csvfile
@@ -251,7 +250,7 @@ public class ReplayCreditAccountPaymentControllerTest extends PaymentsDataUtil {
         MockMultipartFile csvFile = new MockMultipartFile("csvFile", "emptyFile.csv", "text/csv",
             new FileInputStream(new File("src/test/resources/emptyFile.csv")));
 
-        MvcResult result = restActions
+        restActions
             .postWithMultiPartFileData("/replay-credit-account-payments",
                 csvFile, "isReplayPBAPayments", "false")
             .andExpect(status().isBadRequest())
@@ -277,9 +276,8 @@ public class ReplayCreditAccountPaymentControllerTest extends PaymentsDataUtil {
 
             Map<String, CreditAccountPaymentRequest> csvParseMapWithIncorrectPayRef = new HashMap<>();
 
-            csvParseMap.entrySet().stream().forEach(entry -> {
-                csvParseMapWithIncorrectPayRef.put("RC-1607-0707-3939-" + ThreadLocalRandom.current().nextInt(9999), entry.getValue());
-            });
+            csvParseMap.values().forEach(value ->
+                csvParseMapWithIncorrectPayRef.put("RC-1607-0707-3939-" + ThreadLocalRandom.current().nextInt(9999), value));
 
             //Create CSV
             createCSV(csvParseMapWithIncorrectPayRef, "paymentsToReplay.csv");
@@ -288,20 +286,20 @@ public class ReplayCreditAccountPaymentControllerTest extends PaymentsDataUtil {
             MockMultipartFile csvFile = new MockMultipartFile("csvFile", "paymentsToReplay.csv", "text/csv",
                 new FileInputStream(new File("src/test/resources/paymentsToReplay.csv")));
 
-            MvcResult result = restActions
+            restActions
                 .postWithMultiPartFileData("/replay-credit-account-payments",
                     csvFile, "isReplayPBAPayments", "true")
                 .andExpect(status().isOk())
                 .andReturn();
 
-            csvParseMapWithIncorrectPayRef.entrySet().stream().forEach(entry -> {
-                List<Payment> paymentList = db.findByCcdCaseNumber(entry.getValue().getCcdCaseNumber());
+            csvParseMapWithIncorrectPayRef.forEach((key, value) -> {
+                List<Payment> paymentList = db.findByCcdCaseNumber(value.getCcdCaseNumber());
 
                 Assert.assertEquals(1, paymentList.size());
-                Assert.assertNotEquals(entry.getKey(), paymentList.get(0).getReference());
+                Assert.assertNotEquals(key, paymentList.getFirst().getReference());
 
                 //Old payment status should be pending
-                Assert.assertEquals("pending", paymentList.get(0).getPaymentStatus().getName());
+                Assert.assertEquals("pending", paymentList.getFirst().getPaymentStatus().getName());
             });
         } finally {
             //Delete test csvfile
@@ -320,33 +318,30 @@ public class ReplayCreditAccountPaymentControllerTest extends PaymentsDataUtil {
                 "payment.currency", "payment.customer_reference", "payment.organisation_name", "payment.site_id",
                 "fee.code", "fee.calculated_amount", "fee.version"));
 
-        csvParseMap.entrySet().stream().forEach(paymentRequestEntry ->
-            {
-                CreditAccountPaymentRequest request = paymentRequestEntry.getValue();
-                List<String> list = new ArrayList<>();
-                list.add("");
-                list.add(paymentRequestEntry.getKey());
-                list.add(request.getAmount().toString());
-                list.add(request.getCcdCaseNumber());
-                list.add(request.getAccountNumber());
-                list.add(request.getDescription());
-                list.add(request.getCaseReference());
-                list.add("CMC");
-                list.add("GBP");
-                list.add(request.getCustomerReference());
-                list.add(request.getOrganisationName());
-                list.add(request.getSiteId());
-                list.add(request.getFees().get(0).getCode());
-                list.add(request.getFees().get(0).getCalculatedAmount().toString());
-                list.add(request.getFees().get(0).getVersion());
+        csvParseMap.forEach((key, request) -> {
+            List<String> list = new ArrayList<>();
+            list.add("");
+            list.add(key);
+            list.add(request.getAmount().toString());
+            list.add(request.getCcdCaseNumber());
+            list.add(request.getAccountNumber());
+            list.add(request.getDescription());
+            list.add(request.getCaseReference());
+            list.add("CMC");
+            list.add("GBP");
+            list.add(request.getCustomerReference());
+            list.add(request.getOrganisationName());
+            list.add(request.getSiteId());
+            list.add(request.getFees().getFirst().getCode());
+            list.add(request.getFees().getFirst().getCalculatedAmount().toString());
+            list.add(request.getFees().getFirst().getVersion());
 
-                try {
-                    CSVUtil.writeLine(writer, list);
-                } catch (IOException e) {
-                    e.printStackTrace();
-                }
+            try {
+                CSVUtil.writeLine(writer, list);
+            } catch (IOException e) {
+                e.printStackTrace();
             }
-        );
+        });
 
         writer.flush();
         writer.close();
@@ -364,7 +359,7 @@ public class ReplayCreditAccountPaymentControllerTest extends PaymentsDataUtil {
 
             AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
                 new BigDecimal(calculatedAmount), new BigDecimal(calculatedAmount), AccountStatus.ACTIVE, new Date());
-            Mockito.when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
+            when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
 
             MvcResult result = restActions
                 .post("/credit-account-payments", request)

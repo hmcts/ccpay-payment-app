@@ -31,6 +31,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.hmcts.payment.api.model.Payment.paymentWith;
 import static uk.gov.hmcts.payment.api.model.PaymentFee.feeWith;
@@ -98,7 +99,7 @@ public class PaymentsDataUtil {
         return payments;
     }
 
-    public Payment populateCardPaymentToDb(String number) throws Exception {
+    public Payment populateCardPaymentToDb(String number) {
         //Create a payment in remissionDbBackdoor
         StatusHistory statusHistory = StatusHistory.statusHistoryWith().status("Success").externalStatus("success").build();
         Payment payment = Payment.paymentWith()
@@ -177,7 +178,7 @@ public class PaymentsDataUtil {
         return payment;
     }
 
-    public Payment populateCardPaymentToDbWithPaymentWithCreatedstatus(String number) throws Exception {
+    public Payment populateCardPaymentToDbWithPaymentWithCreatedstatus(String number) {
         //Create a payment in remissionDbBackdoor
         StatusHistory statusHistory = StatusHistory.statusHistoryWith().status("Intiated").externalStatus("created").build();
         Payment payment = Payment.paymentWith()
@@ -216,7 +217,7 @@ public class PaymentsDataUtil {
         return payment;
     }
 
-    public Payment populateIACCardPaymentToDb(String number) throws Exception {
+    public Payment populateIACCardPaymentToDb(String number) {
         StatusHistory statusHistory = StatusHistory.statusHistoryWith().status("Initiated").externalStatus("created").build();
         Payment payment = Payment.paymentWith()
             .amount(new BigDecimal("77.77"))
@@ -271,7 +272,7 @@ public class PaymentsDataUtil {
         return payment;
     }
 
-    public Payment populateCardPaymentToDbWithApportionmentDetails(String number) throws Exception {
+    public Payment populateCardPaymentToDbWithApportionmentDetails(String number) {
         //Create a payment in remissionDbBackdoor
         StatusHistory statusHistory = StatusHistory.statusHistoryWith().status("Initiated").externalStatus("created").build();
         Payment payment = Payment.paymentWith()
@@ -305,7 +306,7 @@ public class PaymentsDataUtil {
         return payment;
     }
 
-    public Payment populateCardPaymentToDbForPaymentAllocation(String number) throws Exception {
+    public Payment populateCardPaymentToDbForPaymentAllocation(String number) {
         //Create a payment in remissionDbBackdoor
         StatusHistory statusHistory = StatusHistory.statusHistoryWith().status("Initiated").externalStatus("created").build();
         PaymentAllocation paymentAllocation = PaymentAllocation.paymentAllocationWith().paymentGroupReference("2018-0000000000" + number)
@@ -340,7 +341,7 @@ public class PaymentsDataUtil {
         return payment;
     }
 
-    public Payment populatePaymentToDbForExelaPayments(String number) throws Exception {
+    public Payment populatePaymentToDbForExelaPayments(String number) {
         //Create a payment in remissionDbBackdoor
         StatusHistory statusHistory = StatusHistory.statusHistoryWith().status("Initiated").externalStatus("created").build();
         PaymentAllocation paymentAllocation = PaymentAllocation.paymentAllocationWith().paymentGroupReference("2018-0000000000" + number)
@@ -377,7 +378,7 @@ public class PaymentsDataUtil {
         return payment;
     }
 
-    public Payment populatePaymentToDbForExelaPaymentsWithoutPaymentProvider(String number) throws Exception {
+    public Payment populatePaymentToDbForExelaPaymentsWithoutPaymentProvider(String number) {
         //Create a payment in remissionDbBackdoor
         StatusHistory statusHistory = StatusHistory.statusHistoryWith().status("Initiated").externalStatus("created").build();
         PaymentAllocation paymentAllocation = PaymentAllocation.paymentAllocationWith().paymentGroupReference("2018-0000000000" + number)
@@ -413,7 +414,7 @@ public class PaymentsDataUtil {
         return payment;
     }
 
-    public Payment populateCreditAccountPaymentToDb(String number) throws Exception {
+    public Payment populateCreditAccountPaymentToDb(String number) {
         //Create a payment in remissionDbBackdoor
         Payment payment = Payment.paymentWith()
             .amount(new BigDecimal("11.99"))
@@ -438,13 +439,13 @@ public class PaymentsDataUtil {
             .paymentReference("2018-0000000000" + number)
             .enterpriseServiceName("Probate")
             .orgId("AA0" + number)
-            .payments(Arrays.asList(payment)).fees(Arrays.asList(fee)));
+            .payments(singletonList(payment)).fees(singletonList(fee)));
         payment.setPaymentLink(paymentFeeLink);
 
         return payment;
     }
 
-    public Payment populateCreditAccountPaymentToDbForIAC(String number) throws Exception {
+    public Payment populateCreditAccountPaymentToDbForIAC(String number) {
         //Create a payment in remissionDbBackdoor
         Payment payment = Payment.paymentWith()
             .amount(new BigDecimal("66.66"))
@@ -471,7 +472,7 @@ public class PaymentsDataUtil {
     }
 
 
-    public SupplementaryDetailsResponse populateIACSupplementaryDetails(String number) throws Exception {
+    public SupplementaryDetailsResponse populateIACSupplementaryDetails(String number) {
 
         SupplementaryDetails supplementaryDetails = SupplementaryDetails.supplementaryDetailsWith()
             .surname("Alex").build();
@@ -484,15 +485,12 @@ public class PaymentsDataUtil {
         List<SupplementaryInfo> supplementaryInfoList = new ArrayList<>();
         supplementaryInfoList.add(supplementaryInfo);
 
-        SupplementaryDetailsResponse supplementaryMainDto = SupplementaryDetailsResponse.supplementaryDetailsResponseWith()
+        return SupplementaryDetailsResponse.supplementaryDetailsResponseWith()
             .supplementaryInfo(supplementaryInfoList)
             .build();
-
-        return supplementaryMainDto;
-
     }
 
-    public SupplementaryDetailsResponse populateIACSupplementaryDetailsWithMissingCCDNumbers(String number) throws Exception {
+    public SupplementaryDetailsResponse populateIACSupplementaryDetailsWithMissingCCDNumbers(String number) {
 
         SupplementaryDetails supplementaryDetails = SupplementaryDetails.supplementaryDetailsWith()
             .surname("Alex").build();
@@ -515,16 +513,13 @@ public class PaymentsDataUtil {
             .ccdCaseNumbers(listMissingSuppInfo)
             .build();
 
-        SupplementaryDetailsResponse supplementaryDetailsResponse = SupplementaryDetailsResponse.supplementaryDetailsResponseWith()
+        return SupplementaryDetailsResponse.supplementaryDetailsResponseWith()
             .supplementaryInfo(supplementaryInfoDtoList)
             .missingSupplementaryInfo(missingSupplementaryInfo)
             .build();
-
-        return supplementaryDetailsResponse;
-
     }
 
-    public Payment populateCreditAccountPaymentToDbWithNetAmountForFee(String number, BigDecimal calculatedAmount, BigDecimal netAmount) throws Exception {
+    public Payment populateCreditAccountPaymentToDbWithNetAmountForFee(String number, BigDecimal calculatedAmount, BigDecimal netAmount) {
         //Create a payment in remissionDbBackdoor
         Payment payment = Payment.paymentWith()
             .amount(calculatedAmount)
@@ -550,7 +545,7 @@ public class PaymentsDataUtil {
         return payment;
     }
 
-    public void populateBarCashPaymentToDb(String number) throws Exception {
+    public void populateBarCashPaymentToDb(String number) {
         //create a payment in remissionDbBackdoor
         Payment payment = Payment.paymentWith()
             .amount(new BigDecimal("123.19"))
@@ -576,7 +571,7 @@ public class PaymentsDataUtil {
         payment.setPaymentLink(paymentFeeLink);
     }
 
-    public Payment populateBarCashPaymentToDbForApportionment(String number) throws Exception {
+    public Payment populateBarCashPaymentToDbForApportionment(String number) {
         //create a payment in remissionDbBackdoor
         Payment payment = Payment.paymentWith()
             .amount(new BigDecimal("123.19"))
@@ -603,7 +598,7 @@ public class PaymentsDataUtil {
         return payment;
     }
 
-    public void populateBarChequePaymentToDb(String number) throws Exception {
+    public void populateBarChequePaymentToDb(String number) {
         //create a payment in remissionDbBackdoor
         Payment payment = Payment.paymentWith()
             .amount(new BigDecimal("333.19"))
@@ -629,7 +624,7 @@ public class PaymentsDataUtil {
         payment.setPaymentLink(paymentFeeLink);
     }
 
-    public void populateBarCardPaymentToDb(String number) throws Exception {
+    public void populateBarCardPaymentToDb(String number) {
         //create a payment in remissionDbBackdoor
         Payment payment = Payment.paymentWith()
             .amount(new BigDecimal("432.19"))
@@ -685,7 +680,7 @@ public class PaymentsDataUtil {
         return payment;
     }
 
-    public Payment populateTelephonyPaymentToDbWithoutFees(String reference, boolean withServiceCallbackURL) throws Exception {
+    public Payment populateTelephonyPaymentToDbWithoutFees(String reference, boolean withServiceCallbackURL) {
         //Create a payment in remissionDbBackdoor
         Payment payment = Payment.paymentWith()
             .amount(new BigDecimal("101.99"))
@@ -752,7 +747,7 @@ public class PaymentsDataUtil {
             .paymentLink(payment.getPaymentLink())
             .feeAmount(payment.getPaymentLink().getFees().get(0).getCalculatedAmount())
             .build();
-        payment.getPaymentLink().setApportions(Collections.singletonList(feePayApportion));
+        payment.getPaymentLink().setApportions(singletonList(feePayApportion));
         return feePayApportion;
     }
 
@@ -768,7 +763,7 @@ public class PaymentsDataUtil {
             .callSurplusAmount(BigDecimal.valueOf(100))
             .callSurplusAmount(BigDecimal.valueOf(100))
             .build();
-        payment.getPaymentLink().setApportions(Collections.singletonList(feePayApportion));
+        payment.getPaymentLink().setApportions(singletonList(feePayApportion));
         return feePayApportion;
     }
 
@@ -782,7 +777,7 @@ public class PaymentsDataUtil {
             .paymentLink(payment.getPaymentLink())
             .feeAmount(BigDecimal.valueOf(100))
             .build();
-        payment.getPaymentLink().setApportions(Collections.singletonList(feePayApportion));
+        payment.getPaymentLink().setApportions(singletonList(feePayApportion));
         return feePayApportion;
     }
 

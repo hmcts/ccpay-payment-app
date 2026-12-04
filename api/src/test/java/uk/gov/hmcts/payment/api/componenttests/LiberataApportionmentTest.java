@@ -83,7 +83,7 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
     }
 
     @Before
-    public void setup() throws Exception {
+    public void setup() {
         startDate = LocalDateTime.now().toString(DATE_FORMAT);
         endDate = LocalDateTime.now().toString(DATE_FORMAT);
         MockMvc mvc = webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
