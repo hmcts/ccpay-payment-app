@@ -1132,41 +1132,43 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
 
 
     public String jsonWithCaseReference() {
-        return "{\n" +
-            "  \"amount\": 101.89,\n" +
-            "  \"description\": \"New passport application\",\n" +
-            "  \"case_reference\": \"caseReference\",\n" +
-            "  \"service\": \"CMC\",\n" +
-            "  \"currency\": \"GBP\",\n" +
-            "  \"return_url\": \"https://www.moneyclaims.service.gov.uk\",\n" +
-            "  \"site_id\": \"siteId\",\n" +
-            "  \"fees\": [\n" +
-            "    {\n" +
-            "      \"calculated_amount\": 101.89,\n" +
-            "      \"code\": \"X0101\",\n" +
-            "      \"version\": \"1\"\n" +
-            "    }\n" +
-            "  ]\n" +
-            "}";
+        return """
+            {
+              "amount": 101.89,
+              "description": "New passport application",
+              "case_reference": "caseReference",
+              "service": "CMC",
+              "currency": "GBP",
+              "return_url": "https://www.moneyclaims.service.gov.uk",
+              "site_id": "siteId",
+              "fees": [
+                {
+                  "calculated_amount": 101.89,
+                  "code": "X0101",
+                  "version": "1"
+                }
+              ]
+            }""";
     }
 
     private String cardPaymentInvalidRequestJson() {
-        return "{\n" +
-            "  \"amount\": 101.89,\n" +
-            "  \"description\": \"New passport application\",\n" +
-            "  \"ccd_case_number\": \"CCD101\",\n" +
-            "  \"case_reference\": \"12345\",\n" +
-            "  \"service\": \"PROBATE\",\n" +
-            "  \"currency\": \"GBP\",\n" +
-            "  \"return_url\": \"https://www.moneyclaims.service.gov.uk\",\n" +
-            "  \"site_id\": \"AA101\",\n" +
-            "  \"fees\": [\n" +
-            "    {\n" +
-            "      \"calculated_amount\": 101.89,\n" +
-            "      \"code\": \"X0101\",\n" +
-            "      \"version\": \"1\"\n" +
-            "    }\n" +
-            "  ]\n" +
-            "}";
+        return """
+            {
+              "amount": 101.89,
+              "description": "New passport application",
+              "ccd_case_number": "CCD101",
+              "case_reference": "12345",
+              "service": "PROBATE",
+              "currency": "GBP",
+              "return_url": "https://www.moneyclaims.service.gov.uk",
+              "site_id": "AA101",
+              "fees": [
+                {
+                  "calculated_amount": 101.89,
+                  "code": "X0101",
+                  "version": "1"
+                }
+              ]
+            }""";
     }
 }

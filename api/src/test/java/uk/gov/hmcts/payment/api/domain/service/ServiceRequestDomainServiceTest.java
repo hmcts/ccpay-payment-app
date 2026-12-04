@@ -2,8 +2,6 @@ package uk.gov.hmcts.payment.api.domain.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableMap;
-import org.assertj.core.api.AssertionsForClassTypes;
-import org.junit.Before;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
 import org.junit.runner.RunWith;
@@ -64,7 +62,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Optional;
 
-import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -143,10 +141,6 @@ public class ServiceRequestDomainServiceTest {
 
     @InjectMocks
     private ServiceRequestDomainServiceImpl serviceRequestDomainService;
-
-    @Before
-    public void setup() {
-    }
 
     @Test
     public void createOrderWithValidRequest() throws Exception {
@@ -257,7 +251,7 @@ public class ServiceRequestDomainServiceTest {
             "{\"response_body\":\"response_body\"}", idempotencyRecord.getResponseStatus(), responseEntity,serviceRequestPaymentDto);
 
         assertNotNull(idempotencyPendingRecordResponseEntity);
-        AssertionsForClassTypes.assertThat(idempotencyPendingRecordResponseEntity.getStatusCode().equals(null));
+        assertThat(idempotencyPendingRecordResponseEntity.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 
         idempotencyRecord = IdempotencyKeys
             .idempotencyKeysWith()
@@ -273,7 +267,7 @@ public class ServiceRequestDomainServiceTest {
             "{\"response_body\":\"response_body\"}", idempotencyRecord.getResponseStatus(), responseEntity,serviceRequestPaymentDto);
 
         assertNotNull(idempotencyCompletedRecordResponseEntity);
-        assertThat(idempotencyCompletedRecordResponseEntity.getStatusCode().equals(HttpStatus.CREATED));
+        assertThat(idempotencyCompletedRecordResponseEntity.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 
         verify(idempotencyKeysRepository, times(2)).findById(any());
         verify(idempotencyKeysRepository, times(2)).saveAndFlush(any());
@@ -307,7 +301,7 @@ public class ServiceRequestDomainServiceTest {
             "{\"response_body\":\"response_body\"}", idempotencyRecord.getResponseStatus(), responseEntity, serviceRequestPaymentDto);
 
         assertNotNull(idempotencyRecordResponseEntity);
-        assertThat(idempotencyRecordResponseEntity.getStatusCode().equals(null));
+        assertThat(idempotencyRecordResponseEntity.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         verify(idempotencyKeysRepository, times(1)).findById(any());
         verify(idempotencyKeysRepository, times(1)).saveAndFlush(any());
     }
