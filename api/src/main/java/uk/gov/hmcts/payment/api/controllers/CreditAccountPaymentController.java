@@ -13,7 +13,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.validator.routines.checkdigit.CheckDigitException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -38,6 +37,7 @@ import uk.gov.hmcts.payment.api.model.PaymentFee;
 import uk.gov.hmcts.payment.api.model.PaymentFeeLink;
 import uk.gov.hmcts.payment.api.model.PaymentStatus;
 import uk.gov.hmcts.payment.api.service.*;
+import uk.gov.hmcts.payment.api.util.LogSanitizer;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.*;
 import uk.gov.hmcts.payment.api.validators.DuplicatePaymentValidator;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
@@ -69,14 +69,9 @@ public class CreditAccountPaymentController {
     private final ReferenceDataService referenceDataService;
     private final AuthTokenGenerator authTokenGenerator;
 
-    @Autowired
-    PaymentReference paymentReference;
-
-    @Autowired
-    PBAPaymentMapper pBAPaymentMapper;
-
-    @Autowired
-    LiberataRealTimeAPI liberataRealTimeAPI;
+    private final PaymentReference paymentReference;
+    private final PBAPaymentMapper pBAPaymentMapper;
+    private final LiberataRealTimeAPI liberataRealTimeAPI;
 
     public CreditAccountPaymentController(
         @Qualifier("loggingCreditAccountPaymentService") CreditAccountPaymentService<PaymentFeeLink, String> creditAccountPaymentService,
@@ -116,8 +111,8 @@ public class CreditAccountPaymentController {
     @RateLimiter(name = "default-rate-limiter")
     @PostMapping(value = "/credit-account-payments")
     @ResponseBody
-    @Transactional
-    public ResponseEntity<?> createCreditAccountPayment(@Valid @RequestBody CreditAccountPaymentRequest creditAccountPaymentRequest, @RequestHeader(required = false) MultiValueMap<String, String> headers) throws CheckDigitException {
+    @Transactional(rollbackFor = {LiberataIdentityException.class,NoServiceFoundException.class, GatewayTimeoutException.class})
+    public ResponseEntity<Object> createCreditAccountPayment(@Valid @RequestBody CreditAccountPaymentRequest creditAccountPaymentRequest, @RequestHeader(required = false) MultiValueMap<String, String> headers) throws CheckDigitException {
 
         val paymentGroupReference = paymentReference.getNext();
         /*
@@ -126,7 +121,9 @@ public class CreditAccountPaymentController {
         LOG.info("PBA Old Config Service Names : {}", pbaConfig1ServiceNames);
         val isPBAConfig1Journey = pbaConfig1ServiceNames.contains(creditAccountPaymentRequest.getService());
 
-        LOG.info("Case Type: {} ", creditAccountPaymentRequest.getCaseType());
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(creditAccountPaymentRequest.getCaseType()))
+            .log("Case Type: {} ");
         if (StringUtils.isNotBlank(creditAccountPaymentRequest.getCaseType())) {
             OrganisationalServiceDto organisationalServiceDto = referenceDataService.getOrganisationalDetail(Optional.ofNullable(creditAccountPaymentRequest.getCaseType()),Optional.empty(), headers);
             creditAccountPaymentRequest.setSiteId(organisationalServiceDto.getServiceCode());
