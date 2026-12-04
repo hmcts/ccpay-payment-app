@@ -53,6 +53,7 @@ public class LiberataRealTimeAPI {
 
     private TokenResponse getToken() {
         if (cachedToken != null && !cachedToken.isExpired()) {
+            LOG.warn("Using cached token. Token expires at: {}", cachedToken.getExpiresIn());
             return cachedToken;
         }
         cachedToken = fetchNewToken();
@@ -68,6 +69,7 @@ public class LiberataRealTimeAPI {
     @CachePut(value = "liberataToken")
     public TokenResponse refreshToken() {
         cachedToken = fetchNewToken();
+        LOG.warn("The token has been refreshed. New token expires at: {}", cachedToken.getExpiresIn());
         return cachedToken;
     }
 
