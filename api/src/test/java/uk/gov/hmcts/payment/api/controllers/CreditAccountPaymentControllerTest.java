@@ -1,15 +1,19 @@
 package uk.gov.hmcts.payment.api.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.val;
 import org.apache.commons.lang3.RandomUtils;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.Mockito;
+import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -17,8 +21,11 @@ import org.springframework.test.context.junit4.SpringRunner;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.context.WebApplicationContext;
+import uk.gov.hmcts.fees2.register.api.contract.Fee2Dto;
+import uk.gov.hmcts.fees2.register.api.contract.FeeVersionDto;
+import uk.gov.hmcts.fees2.register.api.contract.Jurisdiction1Dto;
+import uk.gov.hmcts.fees2.register.api.contract.Jurisdiction2Dto;
 import uk.gov.hmcts.payment.api.componenttests.PaymentDbBackdoor;
 import uk.gov.hmcts.payment.api.componenttests.util.PaymentsDataUtil;
 import uk.gov.hmcts.payment.api.configuration.LaunchDarklyFeatureToggler;
@@ -26,10 +33,20 @@ import uk.gov.hmcts.payment.api.contract.CreditAccountPaymentRequest;
 import uk.gov.hmcts.payment.api.contract.FeeDto;
 import uk.gov.hmcts.payment.api.contract.PaymentDto;
 import uk.gov.hmcts.payment.api.contract.util.CurrencyCode;
-import uk.gov.hmcts.payment.api.dto.AccountDto;
+import uk.gov.hmcts.payment.api.dto.LiberataSupplementaryDetails;
+import uk.gov.hmcts.payment.api.dto.LiberataSupplementaryInfo;
 import uk.gov.hmcts.payment.api.dto.OrganisationalServiceDto;
 import uk.gov.hmcts.payment.api.dto.PaymentGroupDto;
-import uk.gov.hmcts.payment.api.exception.AccountServiceUnavailableException;
+import uk.gov.hmcts.payment.api.dto.SupplementaryPaymentDto;
+import uk.gov.hmcts.payment.api.dto.liberata.FeeRequest;
+import uk.gov.hmcts.payment.api.dto.liberata.PaymentAccountRequest;
+import uk.gov.hmcts.payment.api.dto.liberata.PaymentAccountResponse;
+import uk.gov.hmcts.payment.api.dto.liberata.PaymentAccountResponseStatus;
+import uk.gov.hmcts.payment.api.dto.liberata.PaymentByAccountRequest;
+import uk.gov.hmcts.payment.api.dto.liberata.PaymentRequest;
+import uk.gov.hmcts.payment.api.dto.liberata.identity.TokenResponse;
+import uk.gov.hmcts.payment.api.mapper.PBAPaymentMapper;
+import uk.gov.hmcts.payment.api.mapper.PBAStatusErrorMapper;
 import uk.gov.hmcts.payment.api.model.Payment;
 import uk.gov.hmcts.payment.api.model.Payment2Repository;
 import uk.gov.hmcts.payment.api.model.PaymentChannel;
@@ -38,10 +55,12 @@ import uk.gov.hmcts.payment.api.model.PaymentFeeLink;
 import uk.gov.hmcts.payment.api.model.PaymentMethod;
 import uk.gov.hmcts.payment.api.model.PaymentStatus;
 import uk.gov.hmcts.payment.api.model.StatusHistory;
-import uk.gov.hmcts.payment.api.service.AccountService;
+import uk.gov.hmcts.payment.api.reports.FeesService;
+import uk.gov.hmcts.payment.api.service.IacService;
+import uk.gov.hmcts.payment.api.service.LiberataRealTimeAPI;
+import uk.gov.hmcts.payment.api.service.PaymentService;
 import uk.gov.hmcts.payment.api.service.ReferenceDataService;
 import uk.gov.hmcts.payment.api.service.RefundRemissionEnableService;
-import uk.gov.hmcts.payment.api.util.AccountStatus;
 import uk.gov.hmcts.payment.api.v1.componenttests.backdoors.ServiceResolverBackdoor;
 import uk.gov.hmcts.payment.api.v1.componenttests.backdoors.UserResolverBackdoor;
 import uk.gov.hmcts.payment.api.v1.componenttests.sugar.CustomResultMatcher;
@@ -55,13 +74,19 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
-import static java.util.Collections.singletonList;
+import static java.lang.String.format;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -70,6 +95,8 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
+import static uk.gov.hmcts.payment.api.dto.liberata.PaymentAccountResponseStatus.ACCOUNT_NOT_FOUND;
+import static uk.gov.hmcts.payment.api.dto.liberata.PaymentAccountResponseStatus.EXCEEDED_CREDIT_LIMIT;
 
 @RunWith(SpringRunner.class)
 @ActiveProfiles({"local", "componenttest"})
@@ -79,7 +106,7 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
 
     private static final String USER_ID_PAYMENT_ROLE = UserResolverBackdoor.CASEWORKER_ID;
-    private static final String PAYMENT_REFERENCE_REFEX = "^[RC-]{3}(\\w{4}-){3}(\\w{4})";
+    private final static String PAYMENT_REFERENCE_REFEX = "^[RC-]{3}(\\w{4}-){3}(\\w{4})";
     private static final String USER_ID = UserResolverBackdoor.AUTHENTICATED_USER_ID;
     @Autowired
     protected ServiceResolverBackdoor serviceRequestAuthorizer;
@@ -89,15 +116,22 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     protected PaymentDbBackdoor db;
     @Autowired
     protected Payment2Repository paymentRepository;
-    @Autowired
-    protected AccountService<AccountDto, String> accountService;
+
+    @MockitoBean
+    protected  LiberataRealTimeAPI liberataRealTimeAPI;
+
+    @Mock
+    private PaymentService paymentService;
+
     @MockitoBean
     private SiteService<Site, String> siteServiceMock;
     @MockitoBean
-    ReferenceDataService<?> referenceDataService;
+    ReferenceDataService referenceDataService;
     RestActions restActions;
     MockMvc mvc;
-    CreditAccountPaymentRequest requestCmn;
+    CreditAccountPaymentRequest request;
+    @Autowired
+    private ConfigurableListableBeanFactory configurableListableBeanFactory;
     @Autowired
     private WebApplicationContext webApplicationContext;
     @Autowired
@@ -106,6 +140,12 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     private LaunchDarklyFeatureToggler featureToggler;
     @MockitoBean
     private RefundRemissionEnableService refundRemissionEnableService;
+
+    @MockitoBean
+    private FeesService feesService;
+
+    @MockitoBean
+    private PBAPaymentMapper pBAPaymentMapper;
 
     protected CustomResultMatcher body() {
         return new CustomResultMatcher(objectMapper);
@@ -116,6 +156,8 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         MockitoAnnotations.initMocks(this);
         mvc = webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
         this.restActions = new RestActions(mvc, serviceRequestAuthorizer, userRequestAuthorizer, objectMapper);
+        when(liberataRealTimeAPI.getValidToken()).thenReturn(createTestTokenResponse());
+
 
         restActions
             .withAuthorizedService("divorce")
@@ -123,8 +165,7 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             .withUserId(USER_ID)
             .withReturnUrl("https://www.moneyclaims.service.gov.uk");
 
-        Mockito.reset(accountService);
-        requestCmn = objectMapper.readValue(creditAccountPaymentRequestJsonWithFinRemJson().getBytes(), CreditAccountPaymentRequest.class);
+        request = objectMapper.readValue(creditAccountPaymentRequestJsonWithFinRemJson().getBytes(), CreditAccountPaymentRequest.class);
     }
 
     public void setupForPaymentRoleUser() {
@@ -158,116 +199,120 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
 
     @After
     public void tearDown() {
-        requestCmn =null;
+        request=null;
         this.restActions=null;
         mvc=null;
     }
 
     @Test
     public void createCreditAccountPaymentTest() throws Exception {
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated());
     }
 
     @Test
     public void rejectDuplicatePayment_ccdCaseNumber() throws Exception {
-        requestCmn.setCcdCaseNumber("CCD105");
-        requestCmn.setCaseReference(null);
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+        request.setCcdCaseNumber("CCD105");
+        request.setCaseReference(null);
+
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated());
 
         // 2nd request
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isBadRequest());
     }
 
     @Test
     public void rejectDuplicatePayment_caseReference() throws Exception {
 
-        requestCmn.setCcdCaseNumber(null);
-        requestCmn.setCaseReference("33333");
-
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+        request.setCcdCaseNumber(null);
+        request.setCaseReference("33333");
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated());
 
         // 2nd request
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isBadRequest());
     }
 
     @Test
     public void shouldNotRejectDuplicatePaymentIfAmountIsDifferent() throws Exception {
 
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated());
 
         // different amount for the 2nd request
-        requestCmn.setAmount(BigDecimal.valueOf(500.50));
+        request.setAmount(BigDecimal.valueOf(500.50));
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated());
     }
 
     @Test
     public void shouldNotRejectDuplicatePaymentIfFeeCodeIsDifferent() throws Exception {
 
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated());
 
         // different fee code for the 2nd request
-        FeeDto x0102 = FeeDto.feeDtoWith().code("X0102").version("1").calculatedAmount(BigDecimal.valueOf(101.89)).build();
-        requestCmn.setFees(singletonList(x0102));
+        val feeDto = request.getFees().getFirst();
+        feeDto.setCode("X0102");
+        feeDto.setVersion("1");
+        feeDto.setCalculatedAmount(BigDecimal.valueOf(101.89));
+
+
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated());
     }
 
     @Test
     public void shouldNotRejectDuplicatePaymentIfFeeVersionIsDifferent() throws Exception {
 
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName", new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated());
 
         // different fee version for the 2nd request
-        requestCmn.setFees(singletonList(FeeDto.feeDtoWith()
-            .code("X0101")
-            .version("4")
-            .calculatedAmount(BigDecimal.valueOf(101.89))
-            .build()));
-
+       val feeDto =  request.getFees().getFirst();
+        feeDto.setCode("X0101");
+        feeDto.setVersion("4");
+        feeDto.setCalculatedAmount(BigDecimal.valueOf(101.89));
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated());
     }
 
@@ -290,8 +335,10 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             .build();
         PaymentFee fee = PaymentFee.feeWith().calculatedAmount(new BigDecimal("11.99")).version("1").code("X0001").build();
 
-        PaymentFeeLink paymentFeeLink = db.create(PaymentFeeLink.paymentFeeLinkWith().paymentReference("2018-15186162020").payments(singletonList(payment)).fees(singletonList(fee)));
+        PaymentFeeLink paymentFeeLink = db.create(PaymentFeeLink.paymentFeeLinkWith().paymentReference("2018-15186162020").payments(Arrays.asList(payment)).fees(Arrays.asList(fee)));
         payment.setPaymentLink(paymentFeeLink);
+
+        Payment savedPayment = paymentFeeLink.getPayments().get(0);
 
         MvcResult result = restActions
             .get("/credit-account-payments/RC-1519-9028-1909-3475")
@@ -301,7 +348,7 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         PaymentDto response = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
         assertNotNull(response);
         assertTrue(response.getReference().matches(PAYMENT_REFERENCE_REFEX));
-        assertEquals(new BigDecimal("11.99"), response.getAmount());
+        assertEquals(response.getAmount(), new BigDecimal("11.99"));
     }
 
     @Test
@@ -315,7 +362,7 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         CreditAccountPaymentRequest request = objectMapper.readValue(creditAccountPaymentInvalidRequestJson().getBytes(), CreditAccountPaymentRequest.class);
 
         restActions
-            .post("/credit-account-payments", request)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isUnprocessableEntity());
     }
 
@@ -323,7 +370,7 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     public void createCreditAccountPayment_WithInvalidServiceNameTest() throws Exception {
 
         restActions
-            .post("/credit-account-payments", creditAccountPaymentRequestJsonWithInvalidServiceName())
+            .post(format("/credit-account-payments"), creditAccountPaymentRequestJsonWithInvalidServiceName())
             .andExpect(status().isBadRequest())
             .andReturn();
 
@@ -345,14 +392,16 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             .paymentMethod(PaymentMethod.paymentMethodWith().name("payment by account").build())
             .paymentStatus(PaymentStatus.paymentStatusWith().name("created").build())
             .reference("RC-1519-9239-1920-0375")
-            .statusHistories(singletonList(StatusHistory.statusHistoryWith()
+            .statusHistories(Arrays.asList(StatusHistory.statusHistoryWith()
                 .status("pending")
                 .build()))
             .build();
         PaymentFee fee = PaymentFee.feeWith().calculatedAmount(new BigDecimal("11.99")).version("1").code("X0001").build();
-
-        PaymentFeeLink paymentFeeLink = db.create(PaymentFeeLink.paymentFeeLinkWith().paymentReference("2018-15199028243").payments(singletonList(payment)).fees(singletonList(fee)));
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        PaymentFeeLink paymentFeeLink = db.create(PaymentFeeLink.paymentFeeLinkWith().paymentReference("2018-15199028243").payments(Arrays.asList(payment)).fees(Arrays.asList(fee)));
         payment.setPaymentLink(paymentFeeLink);
+
+        Payment savedPayment = paymentFeeLink.getPayments().get(0);
 
         MvcResult result = restActions
             .get("/credit-account-payments/RC-1519-9239-1920-0375/statuses")
@@ -362,8 +411,8 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
         assertNotNull(payment);
         assertEquals(paymentDto.getReference(), payment.getReference());
-        paymentDto.getStatusHistories().forEach(h -> {
-            assertEquals("Pending", h.getStatus());
+        paymentDto.getStatusHistories().stream().forEach(h -> {
+            assertEquals(h.getStatus(), "Pending");
         });
     }
 
@@ -398,14 +447,14 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         OrganisationalServiceDto organisationalServiceDto = OrganisationalServiceDto.orgServiceDtoWith()
             .serviceCode("AAD7")
             .serviceDescription("Divorce")
-            .ccdCaseTypes(singletonList("DIVORCE"))
+            .ccdCaseTypes(Collections.singletonList("DIVORCE"))
             .build();
 
         when(referenceDataService.getOrganisationalDetail(any(),any(), any())).thenReturn(organisationalServiceDto);
 
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
 
         MvcResult res = restActions
@@ -445,12 +494,13 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
 
     @Test
     public void createCreditAccountPayment_withEitherCcdCaseNumberOrCaseReferenceTest() throws Exception {
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post("/credit-account-payments", request)
             .andExpect(status().isCreated())
             .andReturn();
 
@@ -459,89 +509,89 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         assertEquals("Success", paymentDto.getStatus());
     }
 
+
     @Test
     public void failCreditAccountPaymentForFinRemAndLiberataRespondsAccountHasInsufficientFundsShouldReturnPaymentFailed() throws Exception {
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(100), new BigDecimal(100), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getAnErrorDueToExceededCreditLimitPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isForbidden()).andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
 
         assertEquals("Failed", paymentDto.getStatus());
-        assertEquals("CA-E0001", paymentDto.getStatusHistories().getFirst().getErrorCode());
-        assertEquals("Payment request failed. PBA account accountName have insufficient funds available", paymentDto.getStatusHistories().getFirst().getErrorMessage());
+        assertEquals("CA-E0001", paymentDto.getStatusHistories().get(0).getErrorCode());
+        assertEquals("Payment request failed. PBA account AC101010 have insufficient funds available", paymentDto.getStatusHistories().get(0).getErrorMessage());
     }
 
     @Test
     public void failCreditAccountPaymentWhenLiberataRespondsAccountStatusOnHold() throws Exception {
-        AccountDto accountOnHoldDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ON_HOLD, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountOnHoldDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getAnErrorDueToAccountOnHold());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isForbidden()).andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
 
         assertEquals("Failed", paymentDto.getStatus());
-        assertEquals("CA-E0003", paymentDto.getStatusHistories().getFirst().getErrorCode());
-        assertEquals("Your account is on hold", paymentDto.getStatusHistories().getFirst().getErrorMessage());
+        assertEquals("CA-E0003", paymentDto.getStatusHistories().get(0).getErrorCode());
+        assertEquals("Your account is on hold", paymentDto.getStatusHistories().get(0).getErrorMessage());
     }
 
-    @Test
-    public void failCreditAccountPaymentWhenLiberataRespondsAccountStatusInactive() throws Exception {
-        AccountDto accountInactiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.INACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountInactiveDto);
-
-        MvcResult result = restActions
-            .post("/credit-account-payments", requestCmn)
-            .andExpect(status().isForbidden()).andReturn();
-
-        PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
-
-        assertEquals("Failed", paymentDto.getStatus());
-        assertEquals("CA-E0002", paymentDto.getStatusHistories().getFirst().getErrorCode());
-        assertEquals("Your account is inactive", paymentDto.getStatusHistories().getFirst().getErrorMessage());
-    }
 
     @Test
     public void failCreditAccountPaymentWhenLiberataRespondsAccountStatusDeleted() throws Exception {
-        AccountDto accountDeletedDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(100), new BigDecimal(100), AccountStatus.DELETED, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountDeletedDto);
+
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getAnErrorDueToDeleted());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isForbidden()).andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
 
         assertEquals("Failed", paymentDto.getStatus());
-        assertEquals("CA-E0004", paymentDto.getStatusHistories().getFirst().getErrorCode());
-        assertEquals("Your account is deleted", paymentDto.getStatusHistories().getFirst().getErrorMessage());
+        assertEquals("CA-E0004", paymentDto.getStatusHistories().get(0).getErrorCode());
+        assertEquals(ACCOUNT_NOT_FOUND.getValue(), paymentDto.getStatusHistories().get(0).getErrorMessage());
     }
 
     @Test
     public void createCreditAccountPaymentAndLiberataRespondsCannotFindAccountShouldReturn404() throws Exception {
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenThrow(HttpClientErrorException.class);
 
-        restActions
-            .post("/credit-account-payments", requestCmn)
-            .andExpect(status().isNotFound());
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getAnErrorDueToAccountNotFound());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
+
+
+        MvcResult result = restActions
+            .post(format("/credit-account-payments"), request)
+            .andExpect(status().isForbidden()).andReturn();
+
+        PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
+
+        assertEquals("Failed", paymentDto.getStatus());
+        assertEquals("CA-E0004", paymentDto.getStatusHistories().get(0).getErrorCode());
+        assertEquals(ACCOUNT_NOT_FOUND.getValue(), paymentDto.getStatusHistories().get(0).getErrorMessage());
     }
 
     @Test
     public void createCreditAccountPaymentAndLiberataIsNotResponsiveShouldReturn504() throws Exception {
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenThrow(AccountServiceUnavailableException.class);
+
+        when(liberataRealTimeAPI.payByAccount(any())).thenThrow(GatewayTimeoutException.class);
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         restActions
-            .post("/credit-account-payments", requestCmn)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isGatewayTimeout());
     }
 
@@ -551,13 +601,12 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             CreditAccountPaymentRequest.class);
         request.setAmount(new BigDecimal(50));
 
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(100), new BigDecimal(100), AccountStatus.ACTIVE, new Date());
-
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
-            .post("/credit-account-payments", request)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated()).andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
@@ -571,13 +620,12 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             CreditAccountPaymentRequest.class);
         request.setAmount(new BigDecimal("100.99"));
 
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(200), new BigDecimal("100.99"), AccountStatus.ACTIVE, new Date());
-
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
-            .post("/credit-account-payments", request)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated()).andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
@@ -591,39 +639,40 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             CreditAccountPaymentRequest.class);
         request.setAmount(new BigDecimal(101));
 
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(100), new BigDecimal("100.99"), AccountStatus.ACTIVE, new Date());
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getAnErrorDueToExceededCreditLimitPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
 
         MvcResult result = restActions
-            .post("/credit-account-payments", request)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isForbidden()).andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
 
         assertEquals("Failed", paymentDto.getStatus());
-        assertEquals("CA-E0001", paymentDto.getStatusHistories().getFirst().getErrorCode());
-        assertEquals("Payment request failed. PBA account accountName have insufficient funds available", paymentDto.getStatusHistories().getFirst().getErrorMessage());
+        assertEquals("CA-E0001", paymentDto.getStatusHistories().get(0).getErrorCode());
+        assertEquals("Payment request failed. PBA account AC101010 have insufficient funds available", paymentDto.getStatusHistories().get(0).getErrorMessage());
     }
 
     @Test
-    public void givenLiberataCheckOnAndCheckLiberataAccountForAllServicesOnThenAllServicesTriggerLiberataCheck() throws Exception {
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+    public void givenLiberataCheckOnAndCheckLiberataAccountForAllSericesOnThenAllServicesTriggerLiberataCheck() throws Exception {
+
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post("/credit-account-payments", request)
             .andExpect(status().isCreated())
             .andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
         assertNotNull(paymentDto);
 
-        requestCmn = objectMapper.readValue(creditAccountPaymentRequestJsonWithProbateJson().getBytes(), CreditAccountPaymentRequest.class);
+        request = objectMapper.readValue(creditAccountPaymentRequestJsonWithProbateJson().getBytes(), CreditAccountPaymentRequest.class);
         result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post("/credit-account-payments", request)
             .andExpect(status().isCreated())
             .andReturn();
 
@@ -632,22 +681,24 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     }
 
     @Test
-    public void givenLiberataCheckOffAndCheckLiberataAccountForAllServicesOffThenNoServiceTriggersLiberataCheck() throws Exception {
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+    public void givenLiberataCheckOffAndCheckLiberataAccountForAllSericesOffThenNoServiceTriggersLiberataCheck() throws Exception {
+
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
+
 
         MvcResult result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post("/credit-account-payments", request)
             .andExpect(status().isCreated())
             .andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
         assertNotNull(paymentDto);
 
-        requestCmn = objectMapper.readValue(creditAccountPaymentRequestJsonWithProbateJson().getBytes(), CreditAccountPaymentRequest.class);
+        request = objectMapper.readValue(creditAccountPaymentRequestJsonWithProbateJson().getBytes(), CreditAccountPaymentRequest.class);
         result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post("/credit-account-payments", request)
             .andExpect(status().isCreated())
             .andReturn();
 
@@ -656,23 +707,23 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     }
 
     @Test
-    public void givenLiberataCheckOnAndCheckLiberataAccountForAllServicesOffThenOnlyFINREMTriggersLiberataCheck() throws Exception {
+    public void givenLiberataCheckOnAndCheckLiberataAccountForAllSericesOffThenOnlyFINREMTriggersLiberataCheck() throws Exception {
 
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post("/credit-account-payments", request)
             .andExpect(status().isCreated())
             .andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
         assertNotNull(paymentDto);
 
-        requestCmn = objectMapper.readValue(creditAccountPaymentRequestJsonWithProbateJson().getBytes(), CreditAccountPaymentRequest.class);
+        request = objectMapper.readValue(creditAccountPaymentRequestJsonWithProbateJson().getBytes(), CreditAccountPaymentRequest.class);
         result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post("/credit-account-payments", request)
             .andExpect(status().isCreated())
             .andReturn();
 
@@ -681,12 +732,13 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     }
 
     @Test
-    public void givenLiberataCheckOnAndCheckLiberataAccountForAllServicesOffThenOnlyFPLATriggersLiberataCheck() throws Exception {
+    public void givenLiberataCheckOnAndCheckLiberataAccountForAllSericesOffThenOnlyFPLATriggersLiberataCheck() throws Exception {
 
         CreditAccountPaymentRequest request = objectMapper.readValue(creditAccountPaymentRequestJsonWithFPLAJson().getBytes(), CreditAccountPaymentRequest.class);
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
+
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
             .post("/credit-account-payments", request)
@@ -706,13 +758,22 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         assertNotNull(paymentDto);
     }
 
+
+
+
     @Test
-    public void givenLiberataCheckOnAndCheckLiberataAccountForAllServicesOffThenOnlyIACTriggersLiberataCheck() throws Exception {
+    public void givenLiberataCheckOnAndCheckLiberataAccountForAllSericesOffThenOnlyIACTriggersLiberataCheck() throws Exception {
 
         CreditAccountPaymentRequest request = objectMapper.readValue(creditAccountPaymentRequestJsonWithIACJson().getBytes(), CreditAccountPaymentRequest.class);
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
+        when(pBAPaymentMapper.mapToPaymentByAccountRequest(any(), anyString(), any(), any())).thenReturn(createPaymentAccountRequest());
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+
+        when(paymentService.getServiceNameByCode(anyString())).thenReturn(PBAPaymentMapper.IAC_SERVICE_NAME);
+
+
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
+
 
         MvcResult result = restActions
             .post("/credit-account-payments", request)
@@ -733,24 +794,24 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     }
 
     @Test
-    public void givenLiberataCheckOffAndCheckLiberataAccountForAllServicesOnThenAllServicesTriggerLiberataCheck() throws Exception {
+    public void givenLiberataCheckOffAndCheckLiberataAccountForAllSericesOnThenAllServicesTriggerLiberataCheck() throws Exception {
 
         setupForPaymentRoleUser();
-        AccountDto accountActiveDto = new AccountDto(requestCmn.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(requestCmn.getAccountNumber())).thenReturn(accountActiveDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post("/credit-account-payments", request)
             .andExpect(status().isCreated())
             .andReturn();
 
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
         assertNotNull(paymentDto);
 
-        requestCmn = objectMapper.readValue(creditAccountPaymentRequestJsonWithProbateJson().getBytes(), CreditAccountPaymentRequest.class);
+        request = objectMapper.readValue(creditAccountPaymentRequestJsonWithProbateJson().getBytes(), CreditAccountPaymentRequest.class);
         result = restActions
-            .post("/credit-account-payments", requestCmn)
+            .post("/credit-account-payments", request)
             .andExpect(status().isCreated())
             .andReturn();
 
@@ -764,7 +825,7 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentGroupDto paymentGroupDto = objectMapper.readValue(result3.getResponse().getContentAsByteArray(), PaymentGroupDto.class);
-        PaymentDto paymentDtoForCredit = paymentGroupDto.getPayments().getFirst();
+        PaymentDto paymentDtoForCredit = paymentGroupDto.getPayments().get(0);
         //PAY-2856-Missing PBA details changes
         assertTrue(paymentDtoForCredit.getAccountNumber().equalsIgnoreCase("AC101010"));
         assertTrue(paymentDtoForCredit.getCustomerReference().equalsIgnoreCase("CUST101"));
@@ -775,10 +836,11 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     @Test
     public void givenLiberataCheckOffAndCheckLiberataAccountForAllServicesOnThenAllServicesTriggerLiberataCheck_FPLA() throws Exception {
 
-        CreditAccountPaymentRequest request = objectMapper.readValue(creditAccountPaymentRequestJsonWithFPLAJson().getBytes(), CreditAccountPaymentRequest.class);
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
+        CreditAccountPaymentRequest request = objectMapper.readValue(creditAccountPaymentRequestJsonWithFPLJson().getBytes(), CreditAccountPaymentRequest.class);
+
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
             .post("/credit-account-payments", request)
@@ -802,9 +864,9 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     public void givenLiberataCheckOffAndCheckLiberataAccountForAllServicesOnThenAllServicesTriggerLiberataCheck_IAC() throws Exception {
 
         CreditAccountPaymentRequest request = objectMapper.readValue(creditAccountPaymentRequestJsonWithIAC_Json().getBytes(), CreditAccountPaymentRequest.class);
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
             .post("/credit-account-payments", request)
@@ -828,9 +890,9 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     public void checkPBAPaymentsFor_Unspec_Service() throws Exception {
 
         CreditAccountPaymentRequest request = objectMapper.readValue(creditAccountPaymentRequestJsonWithUnSpec_Json().getBytes(), CreditAccountPaymentRequest.class);
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         MvcResult result = restActions
             .post("/credit-account-payments", request)
@@ -854,11 +916,7 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     public void checkPBAPaymentsErrorWithNoServiceNameFor_Unspec_Service() throws Exception {
 
         CreditAccountPaymentRequest request = objectMapper.readValue(creditAccountPaymentRequestJsonWithNoServiceNameForUnSpec_Json().getBytes(), CreditAccountPaymentRequest.class);
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
-
-        restActions
+        MvcResult result = restActions
             .post("/credit-account-payments", request)
             .andExpect(status().isUnprocessableEntity())
             .andReturn();
@@ -866,25 +924,23 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
 
     @Test
     public void createCreditAccountPaymentTest_FPLService() throws Exception {
+
         CreditAccountPaymentRequest request = objectMapper.readValue(creditAccountPaymentRequestJsonWithFPLJson().getBytes(), CreditAccountPaymentRequest.class);
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         restActions
-            .post("/credit-account-payments", request)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isCreated());
     }
 
     @Test
     public void createCreditAccountPaymentTest_ProbateService_NoSiteId() throws Exception {
         CreditAccountPaymentRequest request = objectMapper.readValue(creditAccountPaymentRequestJsonWithNoSiteIdForProbateJson().getBytes(), CreditAccountPaymentRequest.class);
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
 
         restActions
-            .post("/credit-account-payments", request)
+            .post(format("/credit-account-payments"), request)
             .andExpect(status().isUnprocessableEntity());
     }
 
@@ -894,6 +950,9 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         String ccdCaseNumber = "1111CC12" + RandomUtils.nextInt();
 
         when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(true);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         List<FeeDto> fees = new ArrayList<>();
         fees.add(0, FeeDto.feeDtoWith().code("FEE0271").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(20))
@@ -917,10 +976,6 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             .fees(fees)
             .build();
 
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
-
         MvcResult result = restActions
             .post("/credit-account-payments", request)
             .andExpect(status().isCreated())
@@ -941,11 +996,12 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         PaymentDbBackdoor mockDb = mock(PaymentDbBackdoor.class);
         when(mockDb.findByReference(paymentDto.getPaymentGroupReference())).thenReturn(mockFeeLink);
 
-        List<PaymentFee> savedFees = mockDb.findByReference(paymentDto.getPaymentGroupReference()).getFees();
+        List<PaymentFee> savedfees = mockDb.findByReference(paymentDto.getPaymentGroupReference()).getFees();
 
-        assertEquals(new BigDecimal(0), savedFees.get(0).getAmountDue());
-        assertEquals(new BigDecimal(0), savedFees.get(1).getAmountDue());
-        assertEquals(new BigDecimal(0), savedFees.get(2).getAmountDue());
+        assertEquals(new BigDecimal(0), savedfees.get(0).getAmountDue());
+        assertEquals(new BigDecimal(0), savedfees.get(1).getAmountDue());
+        assertEquals(new BigDecimal(0), savedfees.get(2).getAmountDue());
+
     }
 
     @Test
@@ -954,6 +1010,9 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         String ccdCaseNumber = "1111CC12" + RandomUtils.nextInt();
 
         when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(true);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         List<FeeDto> fees = new ArrayList<>();
         fees.add(0, FeeDto.feeDtoWith().code("FEE0271").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(30))
@@ -976,10 +1035,6 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             .organisationName("ORG101")
             .accountNumber("AC101010")
             .build();
-
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
 
         MvcResult result = restActions
             .post("/credit-account-payments", request)
@@ -1014,6 +1069,9 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         String ccdCaseNumber = "1111CC12" + RandomUtils.nextInt();
 
         when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(true);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         List<FeeDto> fees = new ArrayList<>();
         fees.add(0, FeeDto.feeDtoWith().code("FEE0271").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(10))
@@ -1037,9 +1095,6 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             .accountNumber("AC101010")
             .build();
 
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
 
         MvcResult result = restActions
             .post("/credit-account-payments", request)
@@ -1074,6 +1129,9 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         String ccdCaseNumber = "1111CC12" + RandomUtils.nextInt();
 
         when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(true);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
 
         List<FeeDto> fees = new ArrayList<>();
         fees.add(0, FeeDto.feeDtoWith().code("FEE0271").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(20))
@@ -1096,10 +1154,6 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             .accountNumber("AC101010")
             .fees(fees)
             .build();
-
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
 
         MvcResult result = restActions
             .post("/credit-account-payments", request)
@@ -1133,6 +1187,10 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
 
         String ccdCaseNumber = "1111CC12" + RandomUtils.nextInt();
         when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(true);
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(getSuccessPaymentAccountResponse());
+        when(feesService.getFeeVersion(any(),any())).thenReturn(getFeeVersionDto());
+        when(feesService.getFeesDtoMap()).thenReturn(getFeesDtoMap());
+
         List<FeeDto> fees = new ArrayList<>();
         fees.add(0, FeeDto.feeDtoWith().code("FEE0271").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(20))
             .volume(1).version("1").calculatedAmount(new BigDecimal(20)).build());
@@ -1154,10 +1212,6 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             .accountNumber("AC101010")
             .fees(fees)
             .build();
-
-        AccountDto accountActiveDto = new AccountDto(request.getAccountNumber(), "accountName",
-            new BigDecimal(1000), new BigDecimal(1000), AccountStatus.ACTIVE, new Date());
-        when(accountService.retrieve(request.getAccountNumber())).thenReturn(accountActiveDto);
 
         MvcResult result = restActions
             .post("/credit-account-payments", request)
@@ -1193,454 +1247,583 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
             .andReturn();
     }
 
+    private TokenResponse createTestTokenResponse() {
+        long createdAt = System.currentTimeMillis() / 1000L;
+        long expiresIn = createdAt + 3600L; // expires in 1 hour
+        return new TokenResponse("", expiresIn, createdAt);
+    }
+
+    private PaymentAccountRequest createPaymentAccountRequest() {
+        List<FeeRequest> fees = new ArrayList<>();
+        fees.add(FeeRequest.feeWith()
+            .calculatedAmount("101.89")
+            .code("X0101")
+            .version("1")
+            .build());
+
+        PaymentRequest paymentRequest = PaymentRequest.paymentDtoWith()
+            .serviceName("PROBATE")
+            .groupReference("2024-11-19-123456")
+            .paymentReference("RC-1234-5678-1234")
+            .amount("101.89")
+            .currency("GBP")
+            .siteId("ABA6")
+            .caseReference("12345")
+            .ccdCaseNumber("CCD103")
+            .customerReference("CUST101")
+            .surname("Test")
+            .fee(fees)
+            .build();
+
+        PaymentByAccountRequest paymentByAccountRequest = PaymentByAccountRequest.paymentByAccountRequestWith()
+            .pbaNumber("AC101010")
+            .payment(paymentRequest)
+            .build();
+
+        return PaymentAccountRequest.paymentAccountRequestWith()
+            .paymentByAccountRequest(paymentByAccountRequest)
+            .build();
+    }
+
+    private PaymentAccountResponse getSuccessPaymentAccountResponse() {
+        return PaymentAccountResponse.paymentDtoWith()
+            .status(PaymentAccountResponseStatus.SUCCESS.getValue())
+            .message(PaymentAccountResponseStatus.SUCCESSFULLY.getValue()).build();
+    }
+
+    private PaymentAccountResponse getAnErrorDueToExceededCreditLimitPaymentAccountResponse() {
+        return PaymentAccountResponse.paymentDtoWith()
+            .status(PaymentAccountResponseStatus.ERROR.getValue())
+            .trading_name("AC101010")
+            .message(EXCEEDED_CREDIT_LIMIT.getValue()).build();
+    }
+
+    private PaymentAccountResponse getAnErrorDueToAccountOnHold() {
+        return PaymentAccountResponse.paymentDtoWith()
+            .status(PaymentAccountResponseStatus.ERROR.getValue())
+            .reason(PBAStatusErrorMapper.ON_HOLD)
+            .message(PaymentAccountResponseStatus.ACCOUNT_NOT_ACTIVE.getValue()).build();
+    }
+
+    public Optional<FeeVersionDto> getFeeVersionDto() {
+        val feeVersionDto = new FeeVersionDto();
+        // set required fee code and version
+        feeVersionDto.setVersion(1);
+        // set other attributes with dummy values so getters can be accessed
+        feeVersionDto.setMemoLine("Dummy memo line");
+        feeVersionDto.setNaturalAccountCode("NAT-ACCT-001");
+        // return the populated object
+        return Optional.of(feeVersionDto);
+    }
+
+    public Map<String, Fee2Dto> getFeesDtoMap() {
+        Map<String, Fee2Dto> feesMap = new HashMap<>();
+        val  fee2Dto = new Fee2Dto();
+        fee2Dto.setCode("X0101");
+
+        val jurisdiction1 = new Jurisdiction1Dto();
+        jurisdiction1.setName("JURISDICTION_ONE");
+        fee2Dto.setJurisdiction1Dto(jurisdiction1);
+
+        val jurisdiction2 = new Jurisdiction2Dto();
+        jurisdiction2.setName("JURISDICTION_TWO");
+        fee2Dto.setJurisdiction2Dto(jurisdiction2);
+        feesMap.put("X0101", fee2Dto);
+
+        val  fee2Dto1 = new Fee2Dto();
+        fee2Dto1.setCode("FEE0271");
+
+        val jurisdiction11 = new Jurisdiction1Dto();
+        jurisdiction11.setName("JURISDICTION_ONE");
+        fee2Dto1.setJurisdiction1Dto(jurisdiction11);
+
+        val jurisdiction21 = new Jurisdiction2Dto();
+        jurisdiction21.setName("JURISDICTION_TWO");
+        fee2Dto1.setJurisdiction2Dto(jurisdiction21);
+        feesMap.put("FEE0271", fee2Dto1);
+
+        val  fee2Dto2 = new Fee2Dto();
+        fee2Dto2.setCode("FEE0272");
+
+        val jurisdiction12 = new Jurisdiction1Dto();
+        jurisdiction12.setName("JURISDICTION_ONE");
+        fee2Dto2.setJurisdiction1Dto(jurisdiction12);
+
+        val jurisdiction22 = new Jurisdiction2Dto();
+        jurisdiction22.setName("JURISDICTION_TWO");
+        fee2Dto2.setJurisdiction2Dto(jurisdiction22);
+        feesMap.put("FEE0272", fee2Dto2);
+
+        val  fee2Dto3 = new Fee2Dto();
+        fee2Dto3.setCode("FEE0273");
+
+        val jurisdiction13 = new Jurisdiction1Dto();
+        jurisdiction13.setName("JURISDICTION_ONE");
+        fee2Dto3.setJurisdiction1Dto(jurisdiction13);
+
+        val jurisdiction23 = new Jurisdiction2Dto();
+        jurisdiction23.setName("JURISDICTION_TWO");
+        fee2Dto3.setJurisdiction2Dto(jurisdiction23);
+        feesMap.put("FEE0273", fee2Dto3);
+
+        val  fee2Dto4 = new Fee2Dto();
+        fee2Dto4.setCode("X0102");
+
+        val jurisdiction14 = new Jurisdiction1Dto();
+        jurisdiction14.setName("JURISDICTION_ONE");
+        fee2Dto4.setJurisdiction1Dto(jurisdiction14);
+
+        val jurisdiction24 = new Jurisdiction2Dto();
+        jurisdiction24.setName("JURISDICTION_TWO");
+        fee2Dto4.setJurisdiction2Dto(jurisdiction24);
+        feesMap.put("X0102", fee2Dto4);
+
+        return feesMap;
+    }
+
+
+
+
+    private PaymentAccountResponse getAnErrorDueToDeleted() {
+        return PaymentAccountResponse.paymentDtoWith()
+            .status(PaymentAccountResponseStatus.ERROR.getValue())
+            .message(ACCOUNT_NOT_FOUND.getValue()).build();
+    }
+
+    private PaymentAccountResponse getAnErrorDueToAccountNotFound() {
+        return PaymentAccountResponse.paymentDtoWith()
+            .status(PaymentAccountResponseStatus.ERROR.getValue())
+            .message(ACCOUNT_NOT_FOUND.getValue()).build();
+    }
+
     private String jsonRequestWithoutCcdCaseRefAndCaseRef() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "service": "PROBATE",
-              "currency": "GBP",
-              "site_id": "ABA6",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"service\": \"PROBATE\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"ABA6\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String jsonRequestWithoutSiteIdAndCaseType() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD101",
-              "case_reference": "12345",
-              "service": "PROBATE",
-              "currency": "GBP",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD101\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"PROBATE\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String jsonRequestWithCaseType() {
-        return """
-            {
-              "amount": 101.89,
-              "case_type": "Caveat",
-              "description": "New passport application",
-              "ccd_case_number": "CCD102",
-              "case_reference": "12345",
-              "service": "DIVORCE",
-              "currency": "GBP",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"case_type\": \"Caveat\",\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD102\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"DIVORCE\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String jsonRequestWithCaseReference() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "case_reference": "caseReference",
-              "service": "PROBATE",
-              "currency": "GBP",
-              "site_id": "AA101",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"case_reference\": \"caseReference\",\n" +
+            "  \"service\": \"PROBATE\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"AA101\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJson() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD103",
-              "case_reference": "12345",
-              "service": "PROBATE",
-              "currency": "GBP",
-              "site_id": "ABA6",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD103\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"PROBATE\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"ABA6\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithFinRemJson() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD104",
-              "case_reference": "12345",
-              "service": "FINREM",
-              "currency": "GBP",
-              "site_id": "AA101",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD104\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"FINREM\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"AA101\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithProbateJson() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD105",
-              "case_reference": "12345",
-              "service": "PROBATE",
-              "currency": "GBP",
-              "site_id": "ABA6",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD105\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"PROBATE\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"ABA6\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithInvalidSiteIdForProbateJson() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD106",
-              "case_reference": "12345",
-              "service": "PROBATE",
-              "currency": "GBP",
-              "site_id": "AA00",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD106\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"PROBATE\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"AA00\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithNoSiteIdForProbateJson() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD107",
-              "case_reference": "12345",
-              "service": "PROBATE",
-              "currency": "GBP",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD107\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"PROBATE\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentInvalidRequestJson() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD108",
-              "case_reference": "12345",
-              "service": "PROBATE",
-              "currency": "GBP",
-              "site_id": "AA101",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD108\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"PROBATE\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"AA101\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "  ]\n" +
+            "}";
     }
 
 
     private String creditAccountPaymentRequestJsonWithInvalidServiceName() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD109",
-              "case_reference": "12345",
-              "service": "NO_SERVICE",
-              "currency": "GBP",
-              "site_id": "AA101",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD109\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"NO_SERVICE\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"AA101\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithFPLJson() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD110",
-              "case_reference": "12345",
-              "service": "FPL",
-              "currency": "GBP",
-              "site_id": "ABA3",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD110\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"FPL\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"ABA3\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithFPLJsonInvalidSiteId() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD111",
-              "case_reference": "12345",
-              "service": "FPL",
-              "currency": "GBP",
-              "site_id": "AA07",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD111\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"FPL\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"AA07\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithIACLJsonInvalidSiteId() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD112",
-              "case_reference": "12345",
-              "service": "IAC",
-              "currency": "GBP",
-              "site_id": "BFA0",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD112\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"IAC\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"BFA0\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithFPLAJson() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD113",
-              "case_reference": "12345",
-              "service": "FPL",
-              "currency": "GBP",
-              "site_id": "ABA3",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD113\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"FPL\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"ABA3\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
 
     private String creditAccountPaymentRequestJsonWithIAC_Json() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD114",
-              "case_reference": "12345",
-              "service": "IAC",
-              "currency": "GBP",
-              "site_id": "BFA1",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD114\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"IAC\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"BFA1\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithUnSpec_Json() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD115",
-              "case_reference": "12345",
-              "service": "UNSPEC",
-              "currency": "GBP",
-              "site_id": "AAA7",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD115\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"UNSPEC\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"AAA7\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithDifferentSiteIdForUnSpec_Json() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD116",
-              "case_reference": "12345",
-              "service": "UNSPEC",
-              "currency": "GBP",
-              "site_id": "A000",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD116\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"UNSPEC\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"A000\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithNoServiceNameForUnSpec_Json() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD117",
-              "case_reference": "12345",
-              "currency": "GBP",
-              "site_id": "A000",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD117\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"A000\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 
     private String creditAccountPaymentRequestJsonWithIACJson() {
-        return """
-            {
-              "amount": 101.89,
-              "description": "New passport application",
-              "ccd_case_number": "CCD118",
-              "case_reference": "12345",
-              "service": "IAC",
-              "currency": "GBP",
-              "site_id": "BFA1",
-              "customer_reference": "CUST101",
-              "organisation_name": "ORG101",
-              "account_number": "AC101010",
-              "fees": [
-                {
-                  "calculated_amount": 101.89,
-                  "code": "X0101",
-                  "version": "1"
-                }
-              ]
-            }""";
+        return "{\n" +
+            "  \"amount\": 101.89,\n" +
+            "  \"description\": \"New passport application\",\n" +
+            "  \"ccd_case_number\": \"CCD118\",\n" +
+            "  \"case_reference\": \"12345\",\n" +
+            "  \"service\": \"IAC\",\n" +
+            "  \"currency\": \"GBP\",\n" +
+            "  \"site_id\": \"BFA1\",\n" +
+            "  \"customer_reference\": \"CUST101\",\n" +
+            "  \"organisation_name\": \"ORG101\",\n" +
+            "  \"account_number\": \"AC101010\",\n" +
+            "  \"fees\": [\n" +
+            "    {\n" +
+            "      \"calculated_amount\": 101.89,\n" +
+            "      \"code\": \"X0101\",\n" +
+            "      \"version\": \"1\"\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
     }
 }
