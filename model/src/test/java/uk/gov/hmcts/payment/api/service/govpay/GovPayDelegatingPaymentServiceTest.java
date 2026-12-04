@@ -81,12 +81,12 @@ public class GovPayDelegatingPaymentServiceTest {
 
         assertNotNull(govPayPayment);
         assertNotNull(govPayPayment2);
-        assertEquals(govPayPayment.getAmount(), Integer.valueOf(10000));
-        assertEquals(govPayPayment.getState().getStatus(), "created");
+        assertEquals(Integer.valueOf(10000), govPayPayment.getAmount());
+        assertEquals("created", govPayPayment.getState().getStatus());
     }
 
     @Test
-    public void retrieveGovPaymentTest() throws Exception {
+    public void retrieveGovPaymentTest() {
         when(serviceIdSupplier.get()).thenReturn("divorce");
         String key = govPayKeyRepository.getKey("divorce");
 

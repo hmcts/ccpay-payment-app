@@ -14,7 +14,6 @@ import lombok.val;
 import org.apache.commons.validator.routines.checkdigit.CheckDigitException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
@@ -68,6 +67,7 @@ import uk.gov.hmcts.payment.api.service.ReferenceDataService;
 import uk.gov.hmcts.payment.api.servicebus.TopicClientProxy;
 import uk.gov.hmcts.payment.api.servicebus.TopicClientService;
 import uk.gov.hmcts.payment.api.util.PayStatusToPayHubStatus;
+import uk.gov.hmcts.payment.api.util.LogSanitizer;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.PaymentGroupNotFoundException;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.ServiceRequestExceptionForNoAmountDue;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.ServiceRequestExceptionForNoMatchingAmount;
@@ -90,87 +90,93 @@ public class ServiceRequestDomainServiceImpl implements ServiceRequestDomainServ
     private static final String PAYMENT_PROVIDER_GOV_PAY= "gov pay";
     private static final String MSGCONTENTTYPE = "application/json";
 
-    @Value("${case-payment-orders.api.url}")
-    private  String callBackUrl;
+    private final String callBackUrl;
+    private final String connectionString;
 
-    @Value("${azure.servicebus.connection-string}")
-    private String connectionString;
+    private static final String TOPIC = "ccpay-service-request-cpo-update-topic";
 
-    private static final String topic = "ccpay-service-request-cpo-update-topic";
+    private final String topicCardPBA = "ccpay-service-callback-topic";
 
-    private String topicCardPBA = "ccpay-service-callback-topic";
+    private final ServiceRequestDtoDomainMapper serviceRequestDtoDomainMapper;
+    private final ServiceRequestDomainDataEntityMapper serviceRequestDomainDataEntityMapper;
+    private final PaymentGroupDtoMapper paymentGroup;
+    private final ServiceRequestPaymentDtoDomainMapper serviceRequestPaymentDtoDomainMapper;
+    private final ServiceRequestPaymentDomainDataEntityMapper serviceRequestPaymentDomainDataEntityMapper;
+    private final Payment2Repository paymentRepository;
+    private final ReferenceDataService referenceDataService;
+    private final PaymentGroupService paymentGroupService;
+    private final List<String> pbaConfig1ServiceNames;
+    private final AccountService<AccountDto, String> accountService;
+    private final PBAStatusErrorMapper pbaStatusErrorMapper;
+    private final LaunchDarklyFeatureToggler featureToggler;
+    private final FeePayApportionService feePayApportionService;
+    private final ServiceRequestBo serviceRequestBo;
+    private final PaymentFeeLinkRepository paymentFeeLinkRepository;
+    private final IdempotencyKeysRepository idempotencyKeysRepository;
+    private final DelegatingPaymentService<GovPayPayment, String> delegateGovPay;
+    private final DelegatingPaymentService<PaymentFeeLink, String> delegatingPaymentService;
+    private final TopicClientService topicClientService;
+    private final PaymentDtoMapper paymentDtoMapper;
+    private final FeesService feeService;
+    private final PaymentService<PaymentFeeLink, String> paymentService;
+    private final PBAPaymentMapper pBAPaymentMapper;
+    private final LiberataRealTimeAPI liberataRealTimeAPI;
 
-    @Autowired
-    private ServiceRequestDtoDomainMapper serviceRequestDtoDomainMapper;
-
-    @Autowired
-    private ServiceRequestDomainDataEntityMapper serviceRequestDomainDataEntityMapper;
-
-    @Autowired
-    private PaymentGroupDtoMapper paymentGroup;
-
-    @Autowired
-    private ServiceRequestPaymentDtoDomainMapper serviceRequestPaymentDtoDomainMapper;
-
-    @Autowired
-    private ServiceRequestPaymentDomainDataEntityMapper serviceRequestPaymentDomainDataEntityMapper;
-
-    @Autowired
-    private Payment2Repository paymentRepository;
-
-    @Autowired
-    private ReferenceDataService referenceDataService;
-
-    @Autowired
-    private PaymentGroupService paymentGroupService;
-
-    @Value("#{'${pba.config1.service.names}'.split(',')}")
-    private List<String> pbaConfig1ServiceNames;
-
-    @Autowired
-    private AccountService<AccountDto, String> accountService;
-
-    @Autowired
-    private PBAStatusErrorMapper pbaStatusErrorMapper;
-
-    @Autowired
-    private LaunchDarklyFeatureToggler featureToggler;
-
-    @Autowired
-    private FeePayApportionService feePayApportionService;
-
-    @Autowired
-    private ServiceRequestBo serviceRequestBo;
-
-    @Autowired
-    private PaymentFeeLinkRepository paymentFeeLinkRepository;
-
-    @Autowired
-    private IdempotencyKeysRepository idempotencyKeysRepository;
-
-    @Autowired
-    private DelegatingPaymentService<GovPayPayment, String> delegateGovPay;
-
-    @Autowired
-    private DelegatingPaymentService<PaymentFeeLink, String> delegatingPaymentService;
-
-    @Autowired
-    private TopicClientService topicClientService;
-
-    @Autowired
-    PaymentDtoMapper paymentDtoMapper;
-
-    @Autowired
-    private FeesService feeService;
-
-    @Autowired
-    private PaymentService<PaymentFeeLink, String> paymentService;
-
-    @Autowired
-    PBAPaymentMapper pBAPaymentMapper;
-
-    @Autowired
-    LiberataRealTimeAPI liberataRealTimeAPI;
+    public ServiceRequestDomainServiceImpl(
+        @Value("${case-payment-orders.api.url}") String callBackUrl,
+        @Value("${azure.servicebus.connection-string}") String connectionString,
+        ServiceRequestDtoDomainMapper serviceRequestDtoDomainMapper,
+        ServiceRequestDomainDataEntityMapper serviceRequestDomainDataEntityMapper,
+        PaymentGroupDtoMapper paymentGroup,
+        ServiceRequestPaymentDtoDomainMapper serviceRequestPaymentDtoDomainMapper,
+        ServiceRequestPaymentDomainDataEntityMapper serviceRequestPaymentDomainDataEntityMapper,
+        Payment2Repository paymentRepository,
+        ReferenceDataService referenceDataService,
+        PaymentGroupService paymentGroupService,
+        @Value("#{'${pba.config1.service.names}'.split(',')}") List<String> pbaConfig1ServiceNames,
+        AccountService<AccountDto, String> accountService,
+        PBAStatusErrorMapper pbaStatusErrorMapper,
+        LaunchDarklyFeatureToggler featureToggler,
+        FeePayApportionService feePayApportionService,
+        ServiceRequestBo serviceRequestBo,
+        PaymentFeeLinkRepository paymentFeeLinkRepository,
+        IdempotencyKeysRepository idempotencyKeysRepository,
+        DelegatingPaymentService<GovPayPayment, String> delegateGovPay,
+        DelegatingPaymentService<PaymentFeeLink, String> delegatingPaymentService,
+        TopicClientService topicClientService,
+        PaymentDtoMapper paymentDtoMapper,
+        FeesService feeService,
+        PaymentService<PaymentFeeLink, String> paymentService,
+        PBAPaymentMapper pBAPaymentMapper,
+        LiberataRealTimeAPI liberataRealTimeAPI
+    ) {
+        this.callBackUrl = callBackUrl;
+        this.connectionString = connectionString;
+        this.serviceRequestDtoDomainMapper = serviceRequestDtoDomainMapper;
+        this.serviceRequestDomainDataEntityMapper = serviceRequestDomainDataEntityMapper;
+        this.paymentGroup = paymentGroup;
+        this.serviceRequestPaymentDtoDomainMapper = serviceRequestPaymentDtoDomainMapper;
+        this.serviceRequestPaymentDomainDataEntityMapper = serviceRequestPaymentDomainDataEntityMapper;
+        this.paymentRepository = paymentRepository;
+        this.referenceDataService = referenceDataService;
+        this.paymentGroupService = paymentGroupService;
+        this.pbaConfig1ServiceNames = pbaConfig1ServiceNames;
+        this.accountService = accountService;
+        this.pbaStatusErrorMapper = pbaStatusErrorMapper;
+        this.featureToggler = featureToggler;
+        this.feePayApportionService = feePayApportionService;
+        this.serviceRequestBo = serviceRequestBo;
+        this.paymentFeeLinkRepository = paymentFeeLinkRepository;
+        this.idempotencyKeysRepository = idempotencyKeysRepository;
+        this.delegateGovPay = delegateGovPay;
+        this.delegatingPaymentService = delegatingPaymentService;
+        this.topicClientService = topicClientService;
+        this.paymentDtoMapper = paymentDtoMapper;
+        this.feeService = feeService;
+        this.paymentService = paymentService;
+        this.pBAPaymentMapper = pBAPaymentMapper;
+        this.liberataRealTimeAPI = liberataRealTimeAPI;
+    }
 
     private Function<PaymentFeeLink, Payment> getFirstSuccessPayment = serviceRequest -> serviceRequest.getPayments().stream().
         filter(payment -> payment.getPaymentStatus().getName().equalsIgnoreCase(PaymentStatus.SUCCESS.getName())).collect(Collectors.toList()).get(0);
@@ -189,14 +195,26 @@ public class ServiceRequestDomainServiceImpl implements ServiceRequestDomainServ
     @Override
     @Transactional
     public ServiceRequestResponseDto create(ServiceRequestDto serviceRequestDto, MultiValueMap<String, String> headers) {
-        LOG.info("Ref data from service request HMCTSorgid---- {} ",serviceRequestDto.getHmctsOrgId());
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(serviceRequestDto.getHmctsOrgId()))
+            .log("Ref data from service request HMCTSorgid---- {} ");
         OrganisationalServiceDto organisationalServiceDto = referenceDataService.getOrganisationalDetail(Optional.empty(),
             Optional.ofNullable(serviceRequestDto.getHmctsOrgId()), headers);
-        LOG.info("Ref data from service request orgunit---- {} ",organisationalServiceDto.getOrgUnit());
-        LOG.info("Ref data from service request Description---- {} ",organisationalServiceDto.getServiceDescription());
-        LOG.info("Ref data from service request service---- {} ",organisationalServiceDto.getServiceId());
-        LOG.info("Ref data from service request ---- {} ",organisationalServiceDto.getServiceCode());
-        LOG.info("Ref data from service request ---- {} ",organisationalServiceDto.getCcdServiceName());
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(organisationalServiceDto.getOrgUnit()))
+            .log("Ref data from service request orgunit---- {} ");
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(organisationalServiceDto.getServiceDescription()))
+            .log("Ref data from service request Description---- {} ");
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(organisationalServiceDto.getServiceId()))
+            .log("Ref data from service request service---- {} ");
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(organisationalServiceDto.getServiceCode()))
+            .log("Ref data from service request ---- {} ");
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(organisationalServiceDto.getCcdServiceName()))
+            .log("Ref data from service request ---- {} ");
         ServiceRequestBo serviceRequestDomain = serviceRequestDtoDomainMapper.toDomain(serviceRequestDto, organisationalServiceDto);
         return serviceRequestBo.createServiceRequest(serviceRequestDomain);
 
@@ -207,14 +225,18 @@ public class ServiceRequestDomainServiceImpl implements ServiceRequestDomainServ
         // Find service request
         PaymentFeeLink serviceRequest = paymentFeeLinkRepository.findByPaymentReference(serviceRequestReference).orElseThrow(() -> new ServiceRequestReferenceNotFoundException("Order reference doesn't exist"));
 
-        LOG.info("returnURL {}",returnUrl);
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(returnUrl))
+            .log("returnURL {}");
 
         // General business validation
         businessValidationForOnlinePaymentServiceRequestOrder(serviceRequest, onlineCardPaymentRequest);
 
         // Check if successful online card payment exists, return to return-url.
         if (hasOnlineCardPaymentAlreadySuccess(serviceRequest)) {
-            LOG.info("Successful payment found, returning user back to {}", returnUrl);
+            LOG.atInfo()
+                .addArgument(() -> LogSanitizer.sanitize(returnUrl))
+                .log("Successful payment found, returning user back to {}");
             HttpHeaders headers = new HttpHeaders();
             headers.set(HttpHeaders.LOCATION, returnUrl);  // Set the URL to redirect to
             headers.set(HttpHeaders.CACHE_CONTROL, "no-store");
@@ -482,8 +504,7 @@ public class ServiceRequestDomainServiceImpl implements ServiceRequestDomainServ
     public IMessageReceiver createDLQConnection() throws ServiceBusException, InterruptedException {
 
         String subName = "serviceRequestCpoUpdateSubscription";
-        String topic = "ccpay-service-request-cpo-update-topic";
-        IMessageReceiver subscriptionClient = ClientFactory.createMessageReceiverFromConnectionStringBuilder(new ConnectionStringBuilder(connectionString, topic+"/subscriptions/" + subName+"/$deadletterqueue"), ReceiveMode.RECEIVEANDDELETE);
+        IMessageReceiver subscriptionClient = ClientFactory.createMessageReceiverFromConnectionStringBuilder(new ConnectionStringBuilder(connectionString, TOPIC+"/subscriptions/" + subName+"/$deadletterqueue"), ReceiveMode.RECEIVEANDDELETE);
         return subscriptionClient;
     }
 
@@ -542,7 +563,7 @@ public class ServiceRequestDomainServiceImpl implements ServiceRequestDomainServ
 
             msg = new Message(objectMapper.writeValueAsString(serviceRequestCpoDto));
 
-            topicClientCPO = new TopicClientProxy(connectionString, topic);
+            topicClientCPO = new TopicClientProxy(connectionString, TOPIC);
             LOG.info("sending message started..");
             LOG.info("Message sent: {}", msg);
             LOG.info("message content Action: {}",serviceRequestCpoDto.getAction() );

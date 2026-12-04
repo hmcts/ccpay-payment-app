@@ -3,16 +3,13 @@ package uk.gov.hmcts.payment.api.mapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import uk.gov.hmcts.payment.api.contract.CreditAccountPaymentRequest;
-import uk.gov.hmcts.payment.api.dto.AccountDto;
 import uk.gov.hmcts.payment.api.dto.liberata.PaymentAccountResponse;
 import uk.gov.hmcts.payment.api.dto.liberata.PaymentAccountResponseStatus;
 import uk.gov.hmcts.payment.api.model.Payment;
 import uk.gov.hmcts.payment.api.model.PaymentStatus;
 import uk.gov.hmcts.payment.api.model.StatusHistory;
-import uk.gov.hmcts.payment.api.util.AccountStatus;
+import uk.gov.hmcts.payment.api.util.LogSanitizer;
 
-import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.Map;
 
@@ -28,7 +25,7 @@ public class PBAStatusErrorMapper {
     public static  String DELETED="DELETED";
 
     public static final Map<String, String> PBA_ERROR_CODE_MAP = Map.of(
-        "Exceeded credit limit.", "CA-E0001",
+        EXCEEDED_CREDIT_LIMIT, "CA-E0001",
         "Account not found.", "CA-E0004",
         "Validation failed.", "CA-E0005",
         "Duplicate payment detected.", "CA-E0006",
@@ -48,8 +45,11 @@ public class PBAStatusErrorMapper {
 
     public void setPaymentStatusAndHistories(String accountNumber, Payment payment, PaymentAccountResponse  paymentAccountResponse) {
 
-        LOG.info("CreditAccountPayment received for ccdCaseNumber : {} Liberata AccountStatus : {}  Account number  : {} ",
-            payment.getCcdCaseNumber(), paymentAccountResponse.getStatus(), accountNumber);
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(payment.getCcdCaseNumber()))
+            .addArgument(() -> LogSanitizer.sanitize(paymentAccountResponse.getStatus()))
+            .addArgument(() -> LogSanitizer.sanitize(accountNumber))
+            .log("CreditAccountPayment received for ccdCaseNumber : {} Liberata AccountStatus : {}  Account number  : {} ");
         // Ensure that the status histories list is initialized if it's null or empty, due to the fact that the method is generic.
         if (payment.getStatusHistories() == null || payment.getStatusHistories().isEmpty()) {
             payment.setStatusHistories(Collections.singletonList(StatusHistory.statusHistoryWith()
@@ -61,24 +61,34 @@ public class PBAStatusErrorMapper {
 
             payment.setPaymentStatus(PaymentStatus.paymentStatusWith().name("success").build());
             payment.getStatusHistories().getFirst().setStatus(PaymentAccountResponseStatus.SUCCESS.getValue());
-            LOG.info("Payment request  was SUCCESS. " + paymentAccountResponse.getMessage() + " PBA account {}" + accountNumber);
+            LOG.atInfo()
+                .addArgument(() -> LogSanitizer.sanitize(paymentAccountResponse.getMessage()))
+                .addArgument(() -> LogSanitizer.sanitize(accountNumber))
+                .log("Payment request was SUCCESS. {} PBA account {}");
         } else if (paymentAccountResponse.getStatus().equals(PaymentAccountResponseStatus.ERROR.getValue())) {
 
             payment.setPaymentStatus(PaymentStatus.paymentStatusWith().name(FAILED).build());
-            LOG.info("Payment request failed. " + paymentAccountResponse.getMessage() + " PBA account {}" + accountNumber);
+            LOG.atInfo()
+                .addArgument(() -> LogSanitizer.sanitize(paymentAccountResponse.getMessage()))
+                .addArgument(() -> LogSanitizer.sanitize(accountNumber))
+                .log("Payment request failed. {} PBA account {}");
 
             // check if the reason code is present in the response and if it is mapped to an error code, this done for deleted and on hold accounts.
             if(paymentAccountResponse.getReason() != null ) {
                 payment.getStatusHistories().getFirst().setStatus(payment.getPaymentStatus().getName());
-                if (isAnAccuntOnHold(paymentAccountResponse)) {
+                if (isAnAccountOnHold(paymentAccountResponse)) {
                     payment.getStatusHistories().getFirst().setErrorCode(PBA_REASON_CODE_MAP.get(ON_HOLD));
                     payment.getStatusHistories().getFirst().setMessage(PBA_MESSAGES_CODE_MAP.get(ON_HOLD));
-                    LOG.info("Payment request failed. PBA account {} is on hold and temporarily unavailable.", accountNumber);
+                    LOG.atInfo()
+                        .addArgument(() -> LogSanitizer.sanitize(accountNumber))
+                        .log("Payment request failed. PBA account {} is on hold and temporarily unavailable.");
                     return;
-                } else if (isAnAccuntDeleted(paymentAccountResponse)) {
+                } else if (isAnAccountDeleted(paymentAccountResponse)) {
                     payment.getStatusHistories().getFirst().setErrorCode(PBA_REASON_CODE_MAP.get(DELETED));
                     payment.getStatusHistories().getFirst().setMessage(PBA_MESSAGES_CODE_MAP.get(DELETED));
-                    LOG.info("Payment request failed. PBA account {} has been deleted and is no longer available.", accountNumber);
+                    LOG.atInfo()
+                        .addArgument(() -> LogSanitizer.sanitize(accountNumber))
+                        .log("Payment request failed. PBA account {} has been deleted and is no longer available.");
                     return;
                 }
             }
@@ -88,11 +98,11 @@ public class PBAStatusErrorMapper {
         }
     }
 
-    private boolean isAnAccuntOnHold(PaymentAccountResponse paymentAccountResponse) {
+    private boolean isAnAccountOnHold(PaymentAccountResponse paymentAccountResponse) {
         return paymentAccountResponse.getReason() != null && (paymentAccountResponse.getReason().contains(ON_HOLD));
     }
 
-    private boolean isAnAccuntDeleted(PaymentAccountResponse paymentAccountResponse) {
+    private boolean isAnAccountDeleted(PaymentAccountResponse paymentAccountResponse) {
         return paymentAccountResponse.getReason() != null && (paymentAccountResponse.getReason().contains(DELETED));
     }
 

@@ -42,7 +42,7 @@ public class PBAAccountsFunctionalTest {
     private static final String INPUT_FILE_PATH = "uk/gov/hmcts/payment/functional/pbaaccounts";
 
 //    @Before
-    public void setUp() throws Exception {
+    public void setUp() {
         if (!TOKENS_INITIALIZED) {
             SERVICE_TOKEN_PAYMENT_APP = s2sTokenService.getS2sToken("payment_app", testProps.getPaymentAppS2SSecret());
             SERVICE_TOKEN_CCPAY_BUBBLE = s2sTokenService.getS2sToken("ccpay_bubble", testProps.getPayBubbleS2SSecret());
@@ -74,10 +74,9 @@ public class PBAAccountsFunctionalTest {
         this.performOrganisationCreationWithNoAccounts("payments","CreateOrganisation_WithFixedAccounts.json");
     }
 
-    private final void performPbaAccountsVerification(final String role) throws Exception {
+    private void performPbaAccountsVerification(final String role) throws Exception {
 
-        final ValidUser user = idamService.createUserWithRefDataEmailFormat(
-            role);
+        final ValidUser user = idamService.createUserWithRefDataEmailFormat(role);
         final String userPUIFinanceManagerToken = user.getAuthorisationToken();
 
         final String pba_account_number_1 = generateRandomString(6, true, false);
@@ -120,11 +119,12 @@ public class PBAAccountsFunctionalTest {
             .isEqualTo("Smith");//'lastName' is not matched as Ref Data are responding back with this value
         assertThat(pbaResponseDTO.getOrganisationEntityResponse().getSuperUser().getEmail())
             .isEqualToIgnoringCase(user.getEmail());//Does not match Case for some reason.
+
         assertThat(new TreeSet(pbaResponseDTO.getOrganisationEntityResponse().getPaymentAccount()).equals(new TreeSet(accountsForCreatedOrganisation))).isTrue();
 
     }
 
-    private final void performOrganisationCreationWithNoAccounts(final String role,final String fileName) throws Exception {
+    private void performOrganisationCreationWithNoAccounts(final String role,final String fileName) throws Exception {
         final ValidUser user = idamService.createUserWithSearchScopeForRefData(
                 role);
         final String userPUIFinanceManagerToken = user.getAuthorisationToken();

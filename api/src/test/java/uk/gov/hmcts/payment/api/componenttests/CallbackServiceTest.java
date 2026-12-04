@@ -5,7 +5,6 @@ import com.microsoft.azure.servicebus.IMessage;
 import com.microsoft.azure.servicebus.primitives.ServiceBusException;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +23,7 @@ import java.util.Arrays;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.MOCK;
 
 @RunWith(SpringRunner.class)
@@ -55,7 +55,7 @@ public class CallbackServiceTest {
             .build();
 
         callbackService.callback(paymentFeeLink, paymentFeeLink.getPayments().get(0));
-        Mockito.verify(topicClient).send(any());
+        verify(topicClient).send(any());
     }
 
     @Test
@@ -69,7 +69,7 @@ public class CallbackServiceTest {
             .build();
         doNothing().when(topicClient).send(any(IMessage.class));
         callbackService.callback(paymentFeeLink, paymentFeeLink.getPayments().get(0));
-        Mockito.verify(topicClient).send(any());
+        verify(topicClient).send(any());
     }
 
 }

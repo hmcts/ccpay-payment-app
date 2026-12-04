@@ -17,7 +17,7 @@ import java.util.Map;
 @RunWith(SpringRunner.class)
 public class AuditInsightsAuditRepositoryTest {
     @Spy
-    private TelemetryClient telemetry = new TelemetryClient();;
+    private TelemetryClient telemetry = new TelemetryClient();
 
     @InjectMocks
     AppInsightsAuditRepository appInsightsAuditRepository;

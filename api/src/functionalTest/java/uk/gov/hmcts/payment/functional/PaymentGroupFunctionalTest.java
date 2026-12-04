@@ -376,7 +376,7 @@ public class PaymentGroupFunctionalTest {
                     .then().got(PaymentGroupDto.class, paymentGroupDto -> {
                         assertThat(paymentGroupDto).isNotNull();
                         assertThat(paymentGroupDto.getPayments().get(0)).isEqualToComparingOnlyGivenFields(bulkScanPaymentRequest);
-                        assertThat(paymentGroupDto.getFees().size()).isEqualTo(0);
+                        assertThat(paymentGroupDto.getFees()).isEmpty();
 
                     });
 

@@ -1,7 +1,6 @@
 package uk.gov.hmcts.payment.functional;
 
 import net.serenitybdd.junit.spring.integration.SpringIntegrationSerenityRunner;
-import org.assertj.core.api.Java6Assertions;
 import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
 import org.joda.time.LocalDateTime;
@@ -35,7 +34,6 @@ import java.util.HashSet;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertNotNull;
 import static org.springframework.http.HttpStatus.NO_CONTENT;
 
 @RunWith(SpringIntegrationSerenityRunner.class)
@@ -62,7 +60,7 @@ public class BarPaymentFunctionalTest {
     private String paymentReference;
 
     @Before
-    public void setUp() throws Exception {
+    public void setUp() {
         if (!TOKENS_INITIALIZED) {
             User user = idamService.createUserWith("citizen");
             USER_TOKEN = user.getAuthorisationToken();
@@ -73,7 +71,7 @@ public class BarPaymentFunctionalTest {
     }
 
     @Test
-    public void createPaymentRecordAndValidateSearchResults() throws Exception {
+    public void createPaymentRecordAndValidateSearchResults() {
         SimpleDateFormat formatter = new SimpleDateFormat(DATE_TIME_FORMAT);
         String startDate = formatter.format(LocalDateTime.now(zoneUTC).minusSeconds(30).toDate());
 
@@ -81,7 +79,7 @@ public class BarPaymentFunctionalTest {
             .s2sToken(SERVICE_TOKEN)
             .when().createPaymentRecord(getPaymentRecordRequest())
             .then().created(paymentDto -> {
-                assertNotNull(paymentDto.getReference());
+                assertThat(paymentDto.getReference()).isNotNull();
 
                 paymentReference = paymentDto.getReference();
                 // search payment and assert the result
@@ -99,7 +97,7 @@ public class BarPaymentFunctionalTest {
                     .when().searchPaymentsBetweenDatesPaymentMethodServiceNameApproach1(startDate, endDate, "cash")
                     .then().getPayments((paymentsResponse -> {
                         LOG.info("paymentsResponse: {}", paymentsResponse.getPayments().size());
-                        assertThat(paymentsResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
+                        assertThat(paymentsResponse.getPayments()).isNotEmpty();
                         PaymentDto retrievedPaymentDto = paymentsResponse.getPayments().stream()
                             .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
                         assertThat(retrievedPaymentDto.getMethod()).isEqualTo("cash");
@@ -154,7 +152,7 @@ public class BarPaymentFunctionalTest {
     }
 
     @Test
-    public void createBarPostalOrderPaymentRecordAndValidateSearchResults() throws Exception {
+    public void createBarPostalOrderPaymentRecordAndValidateSearchResults() {
         SimpleDateFormat formatter = new SimpleDateFormat(DATE_TIME_FORMAT);
         String startDate = formatter.format(LocalDateTime.now(zoneUTC).minusSeconds(30).toDate());
 
@@ -163,7 +161,7 @@ public class BarPaymentFunctionalTest {
             .when().createPaymentRecord(getPaymentRecordRequestForPostalOrder())
             .then().created(paymentDto -> {
                 LOG.info(paymentDto.getReference());
-                assertNotNull(paymentDto.getReference());
+                assertThat(paymentDto.getReference()).isNotNull();
                 paymentReference = paymentDto.getReference();
 
                 try {
@@ -185,12 +183,12 @@ public class BarPaymentFunctionalTest {
                     .then().getPayments();
 
                 //Comparing the response size of old and new approach
-                Java6Assertions.assertThat(liberataResponseOld.getPayments().size()).
-                    isEqualTo(liberataResponseApproach1.getPayments().size());
-                LOG.info("" + liberataResponseApproach1.getPayments().size());
+                assertThat(liberataResponseOld.getPayments()).hasSameSizeAs(liberataResponseApproach1.getPayments());
+
+                LOG.info("{}", liberataResponseApproach1.getPayments().size());
                 //Comparing the response of old and new approach
                 Boolean compareResult = new HashSet<>(liberataResponseOld.getPayments()).equals(new HashSet<>(liberataResponseApproach1.getPayments()));
-                Java6Assertions.assertThat(compareResult).isEqualTo(true);
+                assertThat(compareResult).isTrue();
                 LOG.info("Comparison of old and new api end point response BAR Postal Order payment is same");
 
                 // search payment and assert the result
@@ -199,7 +197,7 @@ public class BarPaymentFunctionalTest {
                     .when().searchPaymentsBetweenDatesPaymentMethodServiceNameApproach1(startDate, endDate, "postal_order")
                     .then().getPayments((paymentsResponse -> {
                         LOG.info("paymentsResponse: {}", paymentsResponse.getPayments().size());
-                        assertThat(paymentsResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
+                        assertThat(paymentsResponse.getPayments()).isNotEmpty();
                         PaymentDto retrievedPaymentDto = paymentsResponse.getPayments().stream()
                             .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
                         assertThat(retrievedPaymentDto.getMethod()).isEqualTo("postal order");
@@ -268,7 +266,7 @@ public class BarPaymentFunctionalTest {
             .s2sToken(SERVICE_TOKEN)
             .when().createPaymentRecord(getPaymentRecordRequestForCheque())
             .then().created(paymentDto -> {
-                assertNotNull(paymentDto.getReference());
+                assertThat(paymentDto.getReference()).isNotNull();
                 paymentReference = paymentDto.getReference();
 
                 try {
@@ -285,7 +283,7 @@ public class BarPaymentFunctionalTest {
                     .when().searchPaymentsBetweenDatesPaymentMethodServiceNameApproach1(startDate, endDate, "cheque")
                     .then().getPayments((paymentsResponse -> {
                         LOG.info("paymentsResponse: {}", paymentsResponse.getPayments().size());
-                        assertThat(paymentsResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
+                        assertThat(paymentsResponse.getPayments()).isNotEmpty();
                         PaymentDto retrievedPaymentDto = paymentsResponse.getPayments().stream()
                             .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
                         assertThat(retrievedPaymentDto.getMethod()).isEqualTo("cheque");
@@ -345,7 +343,7 @@ public class BarPaymentFunctionalTest {
     }
 
     @Test
-    public void createBarCardPaymentRecordAndValidateSearchResults() throws Exception {
+    public void createBarCardPaymentRecordAndValidateSearchResults() {
         SimpleDateFormat formatter = new SimpleDateFormat(DATE_TIME_FORMAT);
         String startDate = formatter.format(LocalDateTime.now(zoneUTC).minusSeconds(30).toDate());
 
@@ -353,7 +351,7 @@ public class BarPaymentFunctionalTest {
             .s2sToken(SERVICE_TOKEN)
             .when().createPaymentRecord(getPaymentRecordRequestForCard())
             .then().created(paymentDto -> {
-                assertNotNull(paymentDto.getReference());
+                assertThat(paymentDto.getReference()).isNotNull();
                 paymentReference = paymentDto.getReference();
 
                 try {
@@ -369,7 +367,7 @@ public class BarPaymentFunctionalTest {
                     .when().searchPaymentsBetweenDatesPaymentMethodServiceNameApproach1(startDate, endDate, "card")
                     .then().getPayments((paymentsResponse -> {
                         LOG.info("paymentsResponse: {}", paymentsResponse.getPayments().size());
-                        assertThat(paymentsResponse.getPayments().size()).isGreaterThanOrEqualTo(1);
+                        assertThat(paymentsResponse.getPayments()).isNotEmpty();
                         PaymentDto retrievedPaymentDto = paymentsResponse.getPayments().stream()
                             .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
                         assertThat(retrievedPaymentDto.getMethod()).isEqualTo("card");

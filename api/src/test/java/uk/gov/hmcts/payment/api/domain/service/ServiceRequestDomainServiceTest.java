@@ -51,7 +51,9 @@ import uk.gov.hmcts.payment.api.model.PaymentStatus;
 import uk.gov.hmcts.payment.api.service.AccountService;
 import uk.gov.hmcts.payment.api.service.DelegatingPaymentService;
 import uk.gov.hmcts.payment.api.service.FeePayApportionService;
+import uk.gov.hmcts.payment.api.service.FeesService;
 import uk.gov.hmcts.payment.api.service.PaymentGroupService;
+import uk.gov.hmcts.payment.api.service.PaymentService;
 import uk.gov.hmcts.payment.api.service.ReferenceDataServiceImpl;
 import uk.gov.hmcts.payment.api.servicebus.TopicClientService;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.PaymentGroupNotFoundException;
@@ -93,8 +95,7 @@ public class ServiceRequestDomainServiceTest {
     @Mock
     ServiceRequestPaymentDomainDataEntityMapper serviceRequestPaymentDomainDataEntityMapper;
 
-    @Spy
-    private List<String> pbaConfig1ServiceNames;
+    private List<String> pbaConfig1ServiceNames = new java.util.ArrayList<>();
 
     @Mock
     private ServiceRequestDtoDomainMapper serviceRequestDtoDomainMapper;
@@ -145,16 +146,49 @@ public class ServiceRequestDomainServiceTest {
     private TopicClientService topicClientService;
 
     @Mock
+    private FeesService feeService;
+
+    @Mock
+    private PaymentService<PaymentFeeLink, String> paymentService;
+
+    @Mock
     private PBAPaymentMapper pBAPaymentMapper;
 
     @Mock
     private LiberataRealTimeAPI liberataRealTimeAPI;
 
-    @InjectMocks
     private ServiceRequestDomainServiceImpl serviceRequestDomainService;
 
     @Before
     public void setup() {
+        serviceRequestDomainService = new ServiceRequestDomainServiceImpl(
+            "http://localhost/callback",
+            "connection-string",
+            serviceRequestDtoDomainMapper,
+            serviceRequestDomainDataEntityMapper,
+            paymentGroupDtoMapper,
+            serviceRequestPaymentDtoDomainMapper,
+            serviceRequestPaymentDomainDataEntityMapper,
+            paymentRepository,
+            referenceDataService,
+            paymentGroupService,
+            pbaConfig1ServiceNames,
+            accountService,
+            pbaStatusErrorMapper,
+            featureToggler,
+            feePayApportionService,
+            orderBo,
+            paymentFeeLinkRepository,
+            idempotencyKeysRepository,
+            delegateGovPay,
+            delegatingPaymentService,
+            topicClientService,
+            paymentDtoMapper,
+            feeService,
+            paymentService,
+            pBAPaymentMapper,
+            liberataRealTimeAPI
+        );
     }
 
     @Test

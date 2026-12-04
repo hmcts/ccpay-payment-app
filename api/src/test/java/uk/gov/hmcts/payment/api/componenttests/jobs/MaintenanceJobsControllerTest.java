@@ -39,7 +39,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.MOCK;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -116,7 +115,7 @@ public class MaintenanceJobsControllerTest extends PaymentsDataUtil {
 
         // Create Payment
 
-        MvcResult result = restActions
+        restActions
             .withHeader("service-callback-url", serviceCallbackUrl)
             .post("/card-payments", cardPaymentRequest())
             .andExpect(status().isCreated())

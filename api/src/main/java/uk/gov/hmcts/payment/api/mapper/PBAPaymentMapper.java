@@ -6,7 +6,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.joda.time.DateTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 import org.springframework.stereotype.Component;
@@ -31,6 +30,7 @@ import uk.gov.hmcts.payment.api.model.PaymentFeeLink;
 import uk.gov.hmcts.payment.api.reports.FeesService;
 import uk.gov.hmcts.payment.api.service.IacService;
 import uk.gov.hmcts.payment.api.service.PaymentService;
+import uk.gov.hmcts.payment.api.util.LogSanitizer;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.PaymentException;
 
 import java.util.ArrayList;
@@ -47,10 +47,8 @@ public class PBAPaymentMapper {
     private static final String IAC_SERVICE_CODE = "IAC";
     public static final String IAC_ERROR_MSG="IAC PBA Payment Failed - Missing Supplementary Data. No further actions required, and our technical team have been notified.";
 
-    @Autowired
-    private FeesService feesService;
+    private final FeesService feesService;
 
-    @Autowired
     private final PaymentService<PaymentFeeLink, String> paymentService;
 
     private final EmailService emailService;
@@ -58,8 +56,7 @@ public class PBAPaymentMapper {
     private final String[] missingIacSurnameEmailTo;
     private final String missingIacSurnameEmailBaseMessage;
 
-    @Autowired
-    private IacService iacService;
+    private final IacService iacService;
     public PBAPaymentMapper(PaymentService<PaymentFeeLink, String> paymentService, FeesService feesService, IacService iacService,
                             EmailService emailService,
                             @Value("${pba.iac.missing.surname.email.from:no-reply@reform.hmcts.net}") String missingIacSurnameEmailFrom,
@@ -103,45 +100,51 @@ public class PBAPaymentMapper {
     }
 
 
-    private String getSurname(Payment payment, CreditAccountPaymentRequest creditAccountPaymentRequest, String groupReference) {
-        if ( isACService(payment.getServiceType()) ){
-            val  iacServiceName = paymentService.getServiceNameByCode(IAC_SERVICE_CODE);
-            val paymentDto =  getPaymentDtoFromModel(payment, groupReference, creditAccountPaymentRequest);
-            try {
-                val iacResponse = iacService.getIacSupplementaryInfo(List.of(paymentDto), iacServiceName);
-                val supplementaryInfo = iacResponse != null
-                        && iacResponse.getBody() != null
-                        && iacResponse.getBody().getSupplementaryInfo() != null
-                        && !iacResponse.getBody().getSupplementaryInfo().isEmpty()
-                    ? iacResponse.getBody().getSupplementaryInfo().getFirst() : null;
-                val supplementaryDetails = supplementaryInfo == null ? null : supplementaryInfo.getSupplementaryDetails();
-                val surname = supplementaryDetails == null ? null : supplementaryDetails.getSurname();
-                val ccdCaseNumber = supplementaryInfo == null ? null : supplementaryInfo.getCcdCaseNumber();
-
-                 if (StringUtils.isBlank(surname)
-                    || StringUtils.isBlank(ccdCaseNumber)) {
-                    sendEmailForMissingIacFields(groupReference, surname, paymentDto.getCcdCaseNumber(), ccdCaseNumber);
-                    throw new IACServiceException(IAC_ERROR_MSG);
-                }
-
-                return iacResponse.getBody().getSupplementaryInfo().getFirst().getSupplementaryDetails().getSurname();
-
-            } catch (IACServiceException exception) {
-                throw exception;
-            } catch (Exception exception) {
-                LOG.error("Error occurred while fetching supplementary info from IAC service for payment reference: {}", groupReference, exception);
-                exception.printStackTrace();
-                throw new EmailFailedException("Error occurred while fetching supplementary info from IAC service for payment reference: "
-                    + groupReference + ". Error: " + exception.getMessage());
-            }
-        } else {
+    private String getSurname(Payment payment, CreditAccountPaymentRequest creditAccountPaymentRequest, String paymentReference) {
+        if (!isACService(payment.getServiceType())) {
             return NOT_APPLICABLE_IAC;
+        }
+
+        val iacServiceName = paymentService.getServiceNameByCode(IAC_SERVICE_CODE);
+        val paymentDto = getPaymentDtoFromModel(payment, paymentReference, creditAccountPaymentRequest);
+        try {
+            return fetchIacSurname(paymentReference, paymentDto, iacServiceName);
+        } catch (IACServiceException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            LOG.error("Error occurred while fetching supplementary info from IAC service for payment reference: {}", LogSanitizer.sanitize(paymentReference), exception);
+            throw new EmailFailedException("Error occurred while fetching supplementary info from IAC service for payment reference: "
+                + paymentReference + ". Error: " + exception.getMessage());
         }
     }
 
+    private String fetchIacSurname(String paymentReference, PaymentDto paymentDto, String iacServiceName) {
+        val iacResponse = iacService.getIacSupplementaryInfo(List.of(paymentDto), iacServiceName);
+        val supplementaryInfo = iacResponse != null
+                && iacResponse.getBody() != null
+                && iacResponse.getBody().getSupplementaryInfo() != null
+                && !iacResponse.getBody().getSupplementaryInfo().isEmpty()
+            ? iacResponse.getBody().getSupplementaryInfo().getFirst() : null;
+        val supplementaryDetails = supplementaryInfo == null ? null : supplementaryInfo.getSupplementaryDetails();
+        val surname = supplementaryDetails == null ? null : supplementaryDetails.getSurname();
+        val ccdCaseNumber = supplementaryInfo == null ? null : supplementaryInfo.getCcdCaseNumber();
+
+        if (StringUtils.isBlank(surname) || StringUtils.isBlank(ccdCaseNumber)) {
+            sendEmailForMissingIacFields(paymentReference, surname, paymentDto.getCcdCaseNumber(), ccdCaseNumber);
+            throw new IACServiceException(IAC_ERROR_MSG);
+        }
+
+        return surname;
+    }
+
     private void sendEmailForMissingIacFields(String paymentReference, String surname, String ccdCaseNumber, String caseReference) {
-        LOG.info("IAC response missing surname/case reference for payment reference: {}", paymentReference);
-        LOG.info("email confid from={}, to={},", missingIacSurnameEmailFrom, missingIacSurnameEmailTo);
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(paymentReference))
+            .log("IAC response missing surname/case reference for payment reference: {}");
+        LOG.atInfo()
+            .addArgument(() -> LogSanitizer.sanitize(missingIacSurnameEmailFrom))
+            .addArgument(() -> LogSanitizer.sanitize(missingIacSurnameEmailTo))
+            .log("email config from={}, to={},");
 
         val message = missingIacSurnameEmailBaseMessage
             .replace("{surname}", StringUtils.isBlank(surname) ? "not found" : surname )
@@ -157,8 +160,7 @@ public class PBAPaymentMapper {
                 .build());
         } catch (Exception exception) {
             LOG.error("Failed to send email for missing IAC fields for payment reference: {}. Email config - from: {}, to: {}, message: {}",
-                paymentReference, missingIacSurnameEmailFrom, missingIacSurnameEmailTo, message, exception);
-            exception.printStackTrace();
+                LogSanitizer.sanitize(paymentReference), LogSanitizer.sanitize(missingIacSurnameEmailFrom), LogSanitizer.sanitize(missingIacSurnameEmailTo), LogSanitizer.sanitize(message), exception);
             throw (exception);
         }
     }
@@ -192,7 +194,7 @@ public class PBAPaymentMapper {
     private PaymentRequest mapPaymentAccountPaymentFromServiceRequestPaymentDto(ServiceRequestPaymentDto serviceRequestPaymentDto, String groupReference, Payment payment, PaymentFeeLink paymentFeeLink) {
         val surname = getSurnameForServiceRequestPaymentDto(payment, serviceRequestPaymentDto, groupReference, paymentFeeLink);
         return PaymentRequest.paymentDtoWith()
-            .groupReference(groupReference)
+            .groupReference(paymentFeeLink.getPaymentReference())
             .paymentReference(paymentFeeLink.getPaymentReference())
             .surname(surname)
             .serviceName(paymentFeeLink.getEnterpriseServiceName())
@@ -208,7 +210,7 @@ public class PBAPaymentMapper {
     }
 
     private String getSurnameForServiceRequestPaymentDto(Payment payment, ServiceRequestPaymentDto serviceRequestPaymentDto,
-                                                         String groupReference, PaymentFeeLink paymentFeeLink) {
+                                                         String paymentReference, PaymentFeeLink paymentFeeLink) {
 
         val  accountPaymentRequest = CreditAccountPaymentRequest.createCreditAccountPaymentRequestDtoWith()
             .service(paymentFeeLink.getEnterpriseServiceName())
@@ -220,7 +222,7 @@ public class PBAPaymentMapper {
             .customerReference(serviceRequestPaymentDto.getCustomerReference())
             .fees(mapFeeDtos(paymentFeeLink))
             .build();
-        return  getSurname( payment, accountPaymentRequest, groupReference);
+        return  getSurname( payment, accountPaymentRequest, paymentReference);
     }
 
 
@@ -229,7 +231,7 @@ public class PBAPaymentMapper {
         val surname = getSurname(payment, creditAccountPaymentRequest, groupReference);
         return PaymentRequest.paymentDtoWith()
                 .groupReference(groupReference)
-                .paymentReference(paymentFeeLink.getPaymentReference())
+                .paymentReference(groupReference)
                 .surname(surname)
                 .serviceName(creditAccountPaymentRequest.getService())
                 .amount(creditAccountPaymentRequest.getAmount().toString())
