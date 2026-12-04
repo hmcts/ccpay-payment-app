@@ -103,10 +103,10 @@ public class PBAPaymentMapper {
     }
 
 
-    private String getSurname(Payment payment, CreditAccountPaymentRequest creditAccountPaymentRequest, String paymentReference) {
+    private String getSurname(Payment payment, CreditAccountPaymentRequest creditAccountPaymentRequest, String groupReference) {
         if ( isACService(payment.getServiceType()) ){
             val  iacServiceName = paymentService.getServiceNameByCode(IAC_SERVICE_CODE);
-            val paymentDto =  getPaymentDtoFromModel(payment, paymentReference, creditAccountPaymentRequest);
+            val paymentDto =  getPaymentDtoFromModel(payment, groupReference, creditAccountPaymentRequest);
             try {
                 val iacResponse = iacService.getIacSupplementaryInfo(List.of(paymentDto), iacServiceName);
                 val supplementaryInfo = iacResponse != null
@@ -120,7 +120,7 @@ public class PBAPaymentMapper {
 
                  if (StringUtils.isBlank(surname)
                     || StringUtils.isBlank(ccdCaseNumber)) {
-                    sendEmailForMissingIacFields(paymentReference, surname, paymentDto.getCcdCaseNumber(), ccdCaseNumber);
+                    sendEmailForMissingIacFields(groupReference, surname, paymentDto.getCcdCaseNumber(), ccdCaseNumber);
                     throw new IACServiceException(IAC_ERROR_MSG);
                 }
 
@@ -129,10 +129,10 @@ public class PBAPaymentMapper {
             } catch (IACServiceException exception) {
                 throw exception;
             } catch (Exception exception) {
-                LOG.error("Error occurred while fetching supplementary info from IAC service for payment reference: {}", paymentReference, exception);
+                LOG.error("Error occurred while fetching supplementary info from IAC service for payment reference: {}", groupReference, exception);
                 exception.printStackTrace();
                 throw new EmailFailedException("Error occurred while fetching supplementary info from IAC service for payment reference: "
-                    + paymentReference + ". Error: " + exception.getMessage());
+                    + groupReference + ". Error: " + exception.getMessage());
             }
         } else {
             return NOT_APPLICABLE_IAC;
@@ -192,7 +192,7 @@ public class PBAPaymentMapper {
     private PaymentRequest mapPaymentAccountPaymentFromServiceRequestPaymentDto(ServiceRequestPaymentDto serviceRequestPaymentDto, String groupReference, Payment payment, PaymentFeeLink paymentFeeLink) {
         val surname = getSurnameForServiceRequestPaymentDto(payment, serviceRequestPaymentDto, groupReference, paymentFeeLink);
         return PaymentRequest.paymentDtoWith()
-            .groupReference(paymentFeeLink.getPaymentReference())
+            .groupReference(groupReference)
             .paymentReference(paymentFeeLink.getPaymentReference())
             .surname(surname)
             .serviceName(paymentFeeLink.getEnterpriseServiceName())
@@ -208,7 +208,7 @@ public class PBAPaymentMapper {
     }
 
     private String getSurnameForServiceRequestPaymentDto(Payment payment, ServiceRequestPaymentDto serviceRequestPaymentDto,
-                                                         String paymentReference, PaymentFeeLink paymentFeeLink) {
+                                                         String groupReference, PaymentFeeLink paymentFeeLink) {
 
         val  accountPaymentRequest = CreditAccountPaymentRequest.createCreditAccountPaymentRequestDtoWith()
             .service(paymentFeeLink.getEnterpriseServiceName())
@@ -220,7 +220,7 @@ public class PBAPaymentMapper {
             .customerReference(serviceRequestPaymentDto.getCustomerReference())
             .fees(mapFeeDtos(paymentFeeLink))
             .build();
-        return  getSurname( payment, accountPaymentRequest, paymentReference);
+        return  getSurname( payment, accountPaymentRequest, groupReference);
     }
 
 
@@ -229,7 +229,7 @@ public class PBAPaymentMapper {
         val surname = getSurname(payment, creditAccountPaymentRequest, groupReference);
         return PaymentRequest.paymentDtoWith()
                 .groupReference(groupReference)
-                .paymentReference(groupReference)
+                .paymentReference(paymentFeeLink.getPaymentReference())
                 .surname(surname)
                 .serviceName(creditAccountPaymentRequest.getService())
                 .amount(creditAccountPaymentRequest.getAmount().toString())
