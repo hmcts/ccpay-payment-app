@@ -17,7 +17,7 @@ public class CheckDigitTest {
                                                             "RC-1518-7808-1810-9215", "RC-1518-7810-2720-8545"};
 
     @Test
-    public void validatePaymentReferenceNumber_forValidCheckDigitTest() throws Exception {
+    public void validatePaymentReferenceNumber_forValidCheckDigitTest() {
 
         List<String> refs = Arrays.asList(referenceNumbers);
 

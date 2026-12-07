@@ -65,7 +65,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -88,7 +87,7 @@ import static uk.gov.hmcts.payment.api.model.PaymentFeeLink.paymentFeeLinkWith;
 @Transactional
 public class CardPaymentControllerTest extends PaymentsDataUtil {
 
-    private final static String PAYMENT_REFERENCE_REGEX = "^[RC-]{3}(\\w{4}-){3}(\\w{4})";
+    private static final String PAYMENT_REFERENCE_REGEX = "^[RC-]{3}(\\w{4}-){3}(\\w{4})";
     private static final String USER_ID = UserResolverBackdoor.CITIZEN_ID;
     @ClassRule
     public static WireMockClassRule wireMockRule = new WireMockClassRule(9190);
@@ -207,7 +206,7 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
             .andExpect(status().isUnprocessableEntity())
             .andReturn();
 
-        assertEquals(result.getResponse().getContentAsString(), "eitherOneRequired: Either ccdCaseNumber or caseReference is required.");
+        assertEquals("eitherOneRequired: Either ccdCaseNumber or caseReference is required.", result.getResponse().getContentAsString());
     }
 
     @Test
@@ -233,7 +232,7 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
             .andExpect(status().isUnprocessableEntity())
             .andReturn();
 
-        assertEquals(resultWithEmptyValues.getResponse().getContentAsString(), "eitherIdOrTypeRequired: Either of Site ID or Case Type is mandatory as part of the request.");
+        assertEquals("eitherIdOrTypeRequired: Either of Site ID or Case Type is mandatory as part of the request.", resultWithEmptyValues.getResponse().getContentAsString());
     }
 
     @Test
@@ -446,7 +445,7 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
         PaymentFeeLink paymentFeeLink = db.create(paymentFeeLinkWith().paymentReference("2018-15186161221").payments(Arrays.asList(payment)).fees(Arrays.asList(fee)));
         payment.setPaymentLink(paymentFeeLink);
 
-        Payment savedPayment = paymentFeeLink.getPayments().get(0);
+        paymentFeeLink.getPayments().get(0);
 
         MvcResult result = restActions
             .get("/card-payments/RC-1529-9159-9129-3183/details")
@@ -454,10 +453,10 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
             .andReturn();
 
         CardDetails cardDetails = objectMapper.readValue(result.getResponse().getContentAsByteArray(), CardDetails.class);
-        assertEquals(cardDetails.getExpiryDate(), "11/18");
-        assertEquals(cardDetails.getCardBrand(), "Visa");
-        assertEquals(cardDetails.getCardholderName(), "TEST CARD");
-        assertEquals(cardDetails.getLastDigitsCardNumber(), "1111");
+        assertEquals("11/18", cardDetails.getExpiryDate());
+        assertEquals("Visa", cardDetails.getCardBrand());
+        assertEquals("TEST CARD", cardDetails.getCardholderName());
+        assertEquals("1111", cardDetails.getLastDigitsCardNumber());
 
     }
 
@@ -492,7 +491,7 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
         PaymentFeeLink paymentFeeLink = db.create(paymentFeeLinkWith().paymentReference("2018-15186161221").payments(Arrays.asList(payment)).fees(Arrays.asList(fee)));
         payment.setPaymentLink(paymentFeeLink);
 
-        Payment savedPayment = paymentFeeLink.getPayments().get(0);
+        paymentFeeLink.getPayments().getFirst();
 
         restActions
             .get("/card-payments/RC-1518-9429-1432-7825/details")
@@ -602,11 +601,11 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
         assertNotNull(paymentDto);
         assertEquals(paymentDto.getReference(), payment.getReference());
-        assertEquals(paymentDto.getStatus(), "Failed");
+        assertEquals("Failed", paymentDto.getStatus());
 
         PaymentFeeLink savedPaymentGroup = db.findByReference("2018-15186162003");
         Payment dbPayment = savedPaymentGroup.getPayments().get(0);
-        assertEquals(dbPayment.getReference(), "RC-1518-9429-1432-7825");
+        assertEquals("RC-1518-9429-1432-7825", dbPayment.getReference());
         assertTrue(dbPayment.getStatusHistories().stream().anyMatch(h ->
             "P0200".equals(h.getErrorCode()) && "Payment not found".equals(h.getMessage())));
     }
@@ -683,7 +682,7 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
         PaymentDto paymentDto = objectMapper.readValue(result.getResponse().getContentAsByteArray(), PaymentDto.class);
         assertNotNull(paymentDto);
         PaymentFeeLink paymentFeeLink = db.findByReference(paymentDto.getPaymentGroupReference());
-        assertEquals(paymentDto.getStatus(), "Initiated");
+        assertEquals("Initiated", paymentDto.getStatus());
         assertNotNull(paymentFeeLink);
     }
 
@@ -714,7 +713,7 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
             .build();
 
 
-        MvcResult result = restActions
+        restActions
             .post("/card-payments", cardPaymentRequest)
             .andExpect(status().isCreated())
             .andReturn();
@@ -743,7 +742,7 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
             .andExpect(status().isUnprocessableEntity())
             .andReturn();
 
-        assertEquals(result.getResponse().getContentAsString(), "validLanguage: Invalid value for language attribute.");
+        assertEquals("validLanguage: Invalid value for language attribute.", result.getResponse().getContentAsString());
     }
 
     @Test
@@ -785,7 +784,7 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
                 .withHeader("Content-Type", "application/json")
                 .withBody("{\"code\":\"P0501\",\"description\":\"Cancellation of payment failed\"}")));
 
-        MvcResult result2 = restActions
+        restActions
             .post("/card-payments/" + paymentDto.getReference() + "/cancel")
             .andExpect(status().isBadRequest())
             .andReturn();
@@ -1096,7 +1095,7 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
         PaymentFeeLink paymentFeeLink = db.create(paymentFeeLinkWith().paymentReference("2018-15186162002").payments(Arrays.asList(payment)).fees(Arrays.asList(fee)));
         payment.setPaymentLink(paymentFeeLink);
 
-        Payment savedPayment = paymentFeeLink.getPayments().get(0);
+        paymentFeeLink.getPayments().getFirst();
 
         restActions
             .get("/card-payments/" + "12345" + "/statuses")
@@ -1133,41 +1132,43 @@ public class CardPaymentControllerTest extends PaymentsDataUtil {
 
 
     public String jsonWithCaseReference() {
-        return "{\n" +
-            "  \"amount\": 101.89,\n" +
-            "  \"description\": \"New passport application\",\n" +
-            "  \"case_reference\": \"caseReference\",\n" +
-            "  \"service\": \"CMC\",\n" +
-            "  \"currency\": \"GBP\",\n" +
-            "  \"return_url\": \"https://www.moneyclaims.service.gov.uk\",\n" +
-            "  \"site_id\": \"siteId\",\n" +
-            "  \"fees\": [\n" +
-            "    {\n" +
-            "      \"calculated_amount\": 101.89,\n" +
-            "      \"code\": \"X0101\",\n" +
-            "      \"version\": \"1\"\n" +
-            "    }\n" +
-            "  ]\n" +
-            "}";
+        return """
+            {
+              "amount": 101.89,
+              "description": "New passport application",
+              "case_reference": "caseReference",
+              "service": "CMC",
+              "currency": "GBP",
+              "return_url": "https://www.moneyclaims.service.gov.uk",
+              "site_id": "siteId",
+              "fees": [
+                {
+                  "calculated_amount": 101.89,
+                  "code": "X0101",
+                  "version": "1"
+                }
+              ]
+            }""";
     }
 
     private String cardPaymentInvalidRequestJson() {
-        return "{\n" +
-            "  \"amount\": 101.89,\n" +
-            "  \"description\": \"New passport application\",\n" +
-            "  \"ccd_case_number\": \"CCD101\",\n" +
-            "  \"case_reference\": \"12345\",\n" +
-            "  \"service\": \"PROBATE\",\n" +
-            "  \"currency\": \"GBP\",\n" +
-            "  \"return_url\": \"https://www.moneyclaims.service.gov.uk\",\n" +
-            "  \"site_id\": \"AA101\",\n" +
-            "  \"fees\": [\n" +
-            "    {\n" +
-            "      \"calculated_amount\": 101.89,\n" +
-            "      \"code\": \"X0101\",\n" +
-            "      \"version\": \"1\"\n" +
-            "    }\n" +
-            "  ]\n" +
-            "}";
+        return """
+            {
+              "amount": 101.89,
+              "description": "New passport application",
+              "ccd_case_number": "CCD101",
+              "case_reference": "12345",
+              "service": "PROBATE",
+              "currency": "GBP",
+              "return_url": "https://www.moneyclaims.service.gov.uk",
+              "site_id": "AA101",
+              "fees": [
+                {
+                  "calculated_amount": 101.89,
+                  "code": "X0101",
+                  "version": "1"
+                }
+              ]
+            }""";
     }
 }

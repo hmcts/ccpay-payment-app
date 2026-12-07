@@ -23,12 +23,13 @@ public class DelegatingPaymentServiceTest extends TestUtil {
 
 
     @Before
+    @Override
     public void setUp() {
         paymentsDataUtil = new PaymentsDataUtil();
 
         PaymentFeeLink paymentFeeLink = PaymentFeeLink.paymentFeeLinkWith()
             .payments(paymentsDataUtil.getCardPaymentsData())
-            .fees(paymentsDataUtil.getFeesData())
+            .fees(PaymentsDataUtil.getFeesData())
             .build();
 
         paymentFeeLinkRepository.save(paymentFeeLink);
@@ -36,7 +37,7 @@ public class DelegatingPaymentServiceTest extends TestUtil {
         //pba payments
         paymentFeeLinkRepository.save(PaymentFeeLink.paymentFeeLinkWith()
             .payments(paymentsDataUtil.getCreditAccountPaymentsData())
-            .fees(paymentsDataUtil.getFeesData())
+            .fees(PaymentsDataUtil.getFeesData())
             .build());
     }
 
@@ -61,10 +62,10 @@ public class DelegatingPaymentServiceTest extends TestUtil {
         );
 
         assertNotNull(result);
-        result.stream().forEach(g -> {
-            assertEquals(g.getPayments().size(), 3);
-            g.getPayments().stream().forEach(p -> {
-                assertEquals(p.getPaymentMethod().getName(), "card");
+        result.forEach(g -> {
+            assertEquals(3, g.getPayments().size());
+            g.getPayments().forEach(p -> {
+                assertEquals("card", p.getPaymentMethod().getName());
             });
         });
 

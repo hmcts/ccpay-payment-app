@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
-import org.junit.Assert;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,8 +36,6 @@ import uk.gov.hmcts.payment.api.dto.RefundListDtoResponse;
 import uk.gov.hmcts.payment.api.dto.RefundStatus;
 import uk.gov.hmcts.payment.api.dto.RemissionDto;
 import uk.gov.hmcts.payment.api.dto.RemissionRequest;
-import uk.gov.hmcts.payment.api.dto.mapper.PaymentGroupDtoMapper;
-import uk.gov.hmcts.payment.api.model.FeePayApportion;
 import uk.gov.hmcts.payment.api.model.Payment;
 import uk.gov.hmcts.payment.api.model.PaymentChannel;
 import uk.gov.hmcts.payment.api.model.PaymentFailureRepository;
@@ -50,7 +47,6 @@ import uk.gov.hmcts.payment.api.model.PaymentProvider;
 import uk.gov.hmcts.payment.api.model.PaymentStatus;
 import uk.gov.hmcts.payment.api.model.StatusHistory;
 import uk.gov.hmcts.payment.api.reports.FeesService;
-import uk.gov.hmcts.payment.api.service.PaymentGroupService;
 import uk.gov.hmcts.payment.api.service.PaymentRefundsService;
 import uk.gov.hmcts.payment.api.service.ReferenceDataServiceImpl;
 import uk.gov.hmcts.payment.api.service.RefundRemissionEnableService;
@@ -67,17 +63,13 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
+import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.hasProperty;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -175,7 +167,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
     private PaymentFailureRepository paymentFailureRepository;
 
     @BeforeEach
-    public void setup() {
+    void setup() {
         mvc = webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
         this.restActions = new RestActions(mvc, serviceRequestAuthorizer, userRequestAuthorizer, objectMapper);
 
@@ -247,13 +239,13 @@ public class CaseControllerTest extends PaymentsDataUtil {
     }
 
     @AfterEach
-    public void tearDown() {
+    void tearDown() {
         this.restActions=null;
         mvc=null;
     }
     @Test
     @Transactional
-    public void searchAllPaymentsWithCcdCaseNumberShouldReturnRequiredFieldsForVisualComponent() throws Exception {
+    void searchAllPaymentsWithCcdCaseNumberShouldReturnRequiredFieldsForVisualComponent() throws Exception {
 
         populateCardPaymentToDb("1");
 
@@ -270,25 +262,30 @@ public class CaseControllerTest extends PaymentsDataUtil {
             .andExpect(status().isOk())
             .andReturn();
 
-        PaymentsResponse payments = objectMapper.readValue(result.getResponse().getContentAsByteArray(), new TypeReference<PaymentsResponse>() {
-        });
+        PaymentsResponse payments = objectMapper.readValue(result.getResponse().getContentAsByteArray(),
+            new TypeReference<>() {});
 
-        assertThat(payments.getPayments().size()).isEqualTo(1);
+        assertThat(payments.getPayments()).hasSize(1);
 
-        PaymentDto payment = payments.getPayments().get(0);
+        PaymentDto payment = payments.getPayments().getFirst();
 
         assertThat(payment.getCcdCaseNumber()).isEqualTo("ccdCaseNumber1");
 
         assertThat(payment.getPaymentReference()).isEqualTo("RC-1519-9028-2432-0001");
         assertThat(payment.getAmount()).isPositive();
         assertThat(payment.getDateCreated()).isNotNull();
-        Assert.assertThat(payment.getStatusHistories(), hasItem(hasProperty("status", is("Success"))));
-        Assert.assertThat(payment.getStatusHistories(), hasItem(hasProperty("errorCode", nullValue())));
+
+        assertThat(payment.getStatusHistories())
+            .singleElement()
+            .satisfies(c -> {
+                assertThat(c.getStatus()).isEqualTo("Success");
+                assertThat(c.getErrorCode()).isNull();
+            });
     }
 
     @Test
     @Transactional
-    public void shouldReturnStatusHistoryWithErrorCodeForSearchByCaseReference() throws Exception {
+    void shouldReturnStatusHistoryWithErrorCodeForSearchByCaseReference() throws Exception {
         String number = "1";
         StatusHistory statusHistory = StatusHistory.statusHistoryWith().status("Failed").externalStatus("failed")
             .errorCode("P0200")
@@ -310,7 +307,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
             .paymentStatus(PaymentStatus.paymentStatusWith().name("failed").build())
             .externalReference("e2kkddts5215h9qqoeuth5c0v" + number)
             .reference("RC-1519-9028-2432-000" + number)
-            .statusHistories(Arrays.asList(statusHistory))
+            .statusHistories(singletonList(statusHistory))
             .build();
 
         populateCardPaymentToDbWith(payment, number);
@@ -322,31 +319,34 @@ public class CaseControllerTest extends PaymentsDataUtil {
             .andExpect(status().isOk())
             .andReturn();
 
-        PaymentsResponse payments = objectMapper.readValue(result.getResponse().getContentAsByteArray(), new TypeReference<PaymentsResponse>() {
-        });
+        PaymentsResponse payments = objectMapper.readValue(result.getResponse().getContentAsByteArray(),
+            new TypeReference<>() {});
 
-        assertThat(payments.getPayments().size()).isEqualTo(1);
+        assertThat(payments.getPayments()).hasSize(1);
 
-        PaymentDto paymentDto = payments.getPayments().get(0);
+        PaymentDto paymentDto = payments.getPayments().getFirst();
 
         assertThat(paymentDto.getCcdCaseNumber()).isEqualTo("ccdCaseNumber1");
 
-        Assert.assertThat(paymentDto.getStatusHistories(), hasItem(hasProperty("status", is("Failed"))));
-        Assert.assertThat(paymentDto.getStatusHistories(), hasItem(hasProperty("errorCode", is("P0200"))));
-        Assert.assertThat(paymentDto.getStatusHistories(), hasItem(hasProperty("errorMessage", is("Payment not found"))));
+        assertThat(paymentDto.getStatusHistories()).singleElement().satisfies(c -> {
+            assertThat(c.getStatus()).isEqualTo("Failed");
+            assertThat(c.getErrorCode()).isEqualTo("P0200");
+            assertThat(c.getErrorMessage()).isEqualTo("Payment not found");
+        });
+
     }
 
 
     @Test
     @Transactional
-    public void searchAllPaymentsWithCcdCaseNumberAndCitizenCredentialsFails() throws Exception {
+    void searchAllPaymentsWithCcdCaseNumberAndCitizenCredentialsFails() throws Exception {
         populateCardPaymentToDb("1");
         populateCreditAccountPaymentToDb("1");
 
         MockMvc mvc = webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
-        RestActions restActions_Citizen = new RestActions(mvc, serviceRequestAuthorizer, userRequestAuthorizer, objectMapper);
+        RestActions restActionsCitizen = new RestActions(mvc, serviceRequestAuthorizer, userRequestAuthorizer, objectMapper);
 
-        assertThat(restActions_Citizen
+        assertThat(restActionsCitizen
             .withAuthorizedUser(UserResolverBackdoor.CITIZEN_ID)
             .withUserId(UserResolverBackdoor.CITIZEN_ID)
             .get("/cases/ccdCaseNumber1/payments")
@@ -357,7 +357,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void searchAllPaymentsWithWrongCcdCaseNumberShouldReturn404() throws Exception {
+    void searchAllPaymentsWithWrongCcdCaseNumberShouldReturn404() throws Exception {
         populateCardPaymentToDb("1");
         populateCreditAccountPaymentToDb("1");
 
@@ -371,7 +371,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void searchAllPaymentGroupsWithUserWithoutValidRole() throws Exception {
+    void searchAllPaymentGroupsWithUserWithoutValidRole() throws Exception {
 
         restActions
             .withAuthorizedService("divorce")
@@ -394,7 +394,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void searchAllPaymentGroupsWithUserWithoutPaymentsRole() throws Exception {
+    void searchAllPaymentGroupsWithUserWithoutPaymentsRole() throws Exception {
 
         setupForFinanceManagerUser();
         populateCardPaymentToDbWithPaymentWithCreatedstatus("1");
@@ -417,7 +417,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void searchAllPaymentGroupsWithUnsuccessulPaymentStatus() throws Exception {
+    void searchAllPaymentGroupsWithUnsuccessulPaymentStatus() throws Exception {
 
         populateCardPaymentToDbWithPaymentWithCreatedstatus("1");
 
@@ -440,7 +440,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
     }
     @Test
     @Transactional
-    public void searchAllPaymentGroupsWithUnderPaidFees() throws Exception {
+    void searchAllPaymentGroupsWithUnderPaidFees() throws Exception {
 
         populateCardPaymentToDbWithPartiallyPaidPayment("1");
 
@@ -463,7 +463,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void searchAllPaymentGroupsWithCcdCaseNumberShouldReturnRequiredFields() throws Exception {
+    void searchAllPaymentGroupsWithCcdCaseNumberShouldReturnRequiredFields() throws Exception {
 
         populateCardPaymentToDb("1");
 
@@ -487,12 +487,12 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void getAllPaymentGroupsHavingFeesAndPaymentsWithCcdCaseNumberShouldReturnRequiredFields() throws Exception {
+    void getAllPaymentGroupsHavingFeesAndPaymentsWithCcdCaseNumberShouldReturnRequiredFields() throws Exception {
 
         populateCardPaymentToDb("1");
 
         PaymentGroupDto paymentGroupDto = PaymentGroupDto.paymentGroupDtoWith()
-            .fees(Arrays.asList(feeRequest))
+            .fees(singletonList(feeRequest))
             .build();
 
         restActions
@@ -516,12 +516,12 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void getAllPaymentGroupsHavingFeesAndPaymentsWithCcdCaseNumberShouldReturnRequiredFieldsWithApportionmentDetails() throws Exception {
+    void getAllPaymentGroupsHavingFeesAndPaymentsWithCcdCaseNumberShouldReturnRequiredFieldsWithApportionmentDetails() throws Exception {
 
         populateCardPaymentToDbWithApportionmentDetails("1");
 
         PaymentGroupDto paymentGroupDto = PaymentGroupDto.paymentGroupDtoWith()
-            .fees(Arrays.asList(feeRequest))
+            .fees(singletonList(feeRequest))
             .build();
         when(refundRemissionEnableService.returnRemissionEligible(any())).thenReturn(true);
         restActions
@@ -544,16 +544,16 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void getAllPaymentGroupsHavingMultipleFeesAndPaymentsWithCcdCaseNumberShouldReturnRequiredFields() throws Exception {
+    void getAllPaymentGroupsHavingMultipleFeesAndPaymentsWithCcdCaseNumberShouldReturnRequiredFields() throws Exception {
 
         populateCardPaymentToDb("1");
 
         PaymentGroupDto paymentGroupDto = PaymentGroupDto.paymentGroupDtoWith()
-            .fees(Arrays.asList(feeRequest))
+            .fees(singletonList(feeRequest))
             .build();
 
         PaymentGroupDto consecutivePaymentGroupDto = PaymentGroupDto.paymentGroupDtoWith()
-            .fees(Arrays.asList(consecutiveFeeRequest))
+            .fees(singletonList(consecutiveFeeRequest))
             .build();
 
         MvcResult result1 = restActions
@@ -562,7 +562,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
         PaymentGroupDto paymentGroupFeeDto = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentGroupDto.class);
 
-        MvcResult result2 = restActions
+        restActions
             .put("/payment-groups/" + paymentGroupFeeDto.getPaymentGroupReference(), consecutivePaymentGroupDto)
             .andReturn();
 
@@ -582,7 +582,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void getAllPaymentGroupsHavingMultipleFeesRemissionsAndPaymentsWithCcdCaseNumberShouldReturnRequiredFields() throws Exception {
+    void getAllPaymentGroupsHavingMultipleFeesRemissionsAndPaymentsWithCcdCaseNumberShouldReturnRequiredFields() throws Exception {
 
         RemissionRequest remissionRequest = RemissionRequest.createRemissionRequestWith()
             .beneficiaryName("A partial remission")
@@ -594,7 +594,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
             .build();
 
         PaymentGroupDto paymentGroupDto = PaymentGroupDto.paymentGroupDtoWith()
-            .fees(Arrays.asList(consecutiveFeeRequest))
+            .fees(singletonList(consecutiveFeeRequest))
             .build();
 
         MvcResult result1 = restActions
@@ -602,7 +602,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentGroupDto newPaymentGroupDto = PaymentGroupDto.paymentGroupDtoWith()
-            .fees(Arrays.asList(feeRequest))
+            .fees(singletonList(feeRequest))
             .build();
 
 
@@ -614,7 +614,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
         PaymentFee fee = paymentFeeDbBackdoor.findByPaymentLinkId(paymentFeeLink.getId());
 
         // create a partial remission
-        MvcResult result2 = restActions
+        restActions
             .post("/payment-groups/" + createPaymentGroupResponseDto.getPaymentGroupReference() + "/fees/" + fee.getId() + "/remissions", remissionRequest)
             .andExpect(status().isCreated())
             .andReturn();
@@ -655,7 +655,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void getAllPaymentGroupsHavingOneFeeOneRefundAndPaymentsWithCcdCaseNumberShouldReturnRequiredFields() throws Exception {
+    void getAllPaymentGroupsHavingOneFeeOneRefundAndPaymentsWithCcdCaseNumberShouldReturnRequiredFields() throws Exception {
         populateCardPaymentToDb("1");
 
         wireMockServer.stubFor(get(urlPathMatching("/fees-register/fees"))
@@ -682,7 +682,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void getAllPaymentGroupsHavingPayments() throws Exception {
+    void getAllPaymentGroupsHavingPayments() throws Exception {
         populateCardPaymentToDb("1");
         populateCardPaymentToDb("2");
 
@@ -712,7 +712,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void validateNewlyAddedFieldsInPaymentGroupResponse() throws Exception {
+    void validateNewlyAddedFieldsInPaymentGroupResponse() throws Exception {
 
         wireMockServer.stubFor(get(urlPathMatching("/fees-register/fees"))
             .willReturn(aResponse()
@@ -746,7 +746,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
         remissionDtoList.add(RemissionDto.remissionDtoWith().dateCreated(new Date()).build());
 
         PaymentGroupDto paymentGroupDto = PaymentGroupDto.paymentGroupDtoWith()
-            .fees(Arrays.asList(feeRequest))
+            .fees(singletonList(feeRequest))
             .remissions(remissionDtoList)
             .build();
 
@@ -763,7 +763,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
         PaymentFee fee = paymentFeeDbBackdoor.findByPaymentLinkId(paymentFeeLink.getId());
 
         // create a partial remission
-        MvcResult result2 = restActions
+        restActions
             .post("/payment-groups/" + createPaymentGroupResponseDto.getPaymentGroupReference() + "/fees/" + fee.getId() + "/remissions", remissionRequest)
             .andExpect(status().isCreated())
             .andReturn();
@@ -785,9 +785,9 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void searchPaymentGroupsWithInexistentCcdCaseNumberShouldReturn404() throws Exception {
+    void searchPaymentGroupsWithInexistentCcdCaseNumberShouldReturn404() throws Exception {
 
-        MvcResult result = restActions
+        restActions
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .get("/cases/ccdCaseNumber2/paymentgroups")
@@ -796,7 +796,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
     }
 
     @Test
-    public void returnDisputedWhenPaymentHaveDispoutePingOneWhenPaymentSuccess() throws Exception {
+    void returnDisputedWhenPaymentHaveDispoutePingOneWhenPaymentSuccess() throws Exception {
 
         populateCardPaymentToDb("1");
         List<String> paymentRef = new ArrayList<>();
@@ -819,7 +819,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
     }
 
     @Test
-    public void returnDisputedWhenPaymentHaveDispoutePingOneWhenPaymentPartialSuccess() throws Exception {
+    void returnDisputedWhenPaymentHaveDispoutePingOneWhenPaymentPartialSuccess() throws Exception {
 
         populateCardPaymentToDbWithPartiallyPaidPayment("1");
         List<String> paymentRef = new ArrayList<>();
@@ -835,7 +835,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
             .andExpect(status().isOk())
             .andReturn();
 
-        PaymentGroupResponse paymentGroups = objectMapper.readValue(result.getResponse().getContentAsByteArray(), new TypeReference<PaymentGroupResponse>(){});
+        PaymentGroupResponse paymentGroups = objectMapper.readValue(result.getResponse().getContentAsByteArray(), new TypeReference<>(){});
 
         assertThat(paymentGroups.getPaymentGroups().get(0).getServiceRequestStatus()).isEqualTo("Disputed");
 
@@ -843,7 +843,7 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     @Test
     @Transactional
-    public void retrieveCasePaymentGroupsShouldCallIsThereAnyPaymentReferenceInCurrentServiceRequestWithNullPayments() throws Exception {
+    void retrieveCasePaymentGroupsShouldCallIsThereAnyPaymentReferenceInCurrentServiceRequestWithNullPayments() throws Exception {
         FeeDto feeRequest = FeeDto.feeDtoWith()
             .calculatedAmount(new BigDecimal("92.19"))
             .code("FEE0383")
@@ -905,29 +905,6 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
     }
 
-    private FeePayApportion getFeePayApportion() {
-        return FeePayApportion.feePayApportionWith()
-            .apportionAmount(new BigDecimal("99.99"))
-            .apportionType("AUTO")
-            .feeId(1)
-            .paymentId(1)
-            .feeAmount(new BigDecimal("99.99"))
-            .paymentId(1)
-            .paymentLink(getPaymentFeeLink())
-            .build();
-    }
-
-    private PaymentFeeLink getPaymentFeeLink() {
-        return PaymentFeeLink.paymentFeeLinkWith()
-            .id(1)
-            .orgId("org-id")
-            .enterpriseServiceName("enterprise-service-name")
-            .paymentReference("payment-ref")
-            .ccdCaseNumber("1607065108455502")
-            .fees(Arrays.asList(PaymentFee.feeWith().calculatedAmount(new BigDecimal("99.99")).version("1").code("FEE0001").volume(1).build()))
-            .build();
-    }
-
     private void commonMock(PaymentGroupDto paymentGroupDto, int size) {
 
         List<PaymentGroupDto> paymentGroupDtoList = new ArrayList<>();
@@ -938,9 +915,6 @@ public class CaseControllerTest extends PaymentsDataUtil {
 
         PaymentGroupResponse paymentGroupResponse = PaymentGroupResponse.paymentGroupResponseWith()
             .paymentGroups(paymentGroupDtoList).build();
-
-        List<PaymentGroupResponse> paymentGroupResponseList = new ArrayList<>();
-        paymentGroupResponseList.add(paymentGroupResponse);
 
         when(paymentRefundsService.checkRefundAgainstRemissionV2(any(),any(PaymentGroupResponse.class),anyString()))
             .thenReturn(paymentGroupResponse);
@@ -960,12 +934,10 @@ public class CaseControllerTest extends PaymentsDataUtil {
                 .ccdCaseNumber("1111222233334444")
                 .amount(BigDecimal.valueOf(50))
                 .build())
-            .collect(Collectors.toList());
-
+            .toList();
 
         RefundListDtoResponse refundListDtoResponse = RefundListDtoResponse.buildRefundListWith().refundList(refundDtoList).build();
         when(paymentRefundsService.getRefundsApprovedFromRefundService(anyString(), any())).thenReturn(refundListDtoResponse);
-
     }
 
 }

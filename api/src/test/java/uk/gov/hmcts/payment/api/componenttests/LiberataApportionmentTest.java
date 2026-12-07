@@ -21,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import uk.gov.hmcts.payment.api.componenttests.util.PaymentsDataUtil;
 import uk.gov.hmcts.payment.api.configuration.LaunchDarklyFeatureToggler;
-import uk.gov.hmcts.payment.api.contract.PaymentDto;
 import uk.gov.hmcts.payment.api.contract.PaymentsResponse;
 import uk.gov.hmcts.payment.api.model.FeePayApportion;
 import uk.gov.hmcts.payment.api.model.Payment;
@@ -39,7 +38,6 @@ import java.util.Date;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertNotNull;
 import static org.mockito.Mockito.when;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.MOCK;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -85,7 +83,7 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
     }
 
     @Before
-    public void setup() throws Exception {
+    public void setup() {
         startDate = LocalDateTime.now().toString(DATE_FORMAT);
         endDate = LocalDateTime.now().toString(DATE_FORMAT);
         MockMvc mvc = webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
@@ -111,16 +109,14 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
         populatePaymentToDbForExelaPayments(paymentReference);
         when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(false);
 
-
         MvcResult result1 = restActions
             .get("/payments?start_date=" + startDate + "&end_date=" + endDate)
             .andExpect(status().isOk())
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -129,16 +125,14 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
         populatePaymentToDbForExelaPayments(paymentReference);
         when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(true);
 
-
         MvcResult result1 = restActions
             .get("/payments?start_date=" + startDate + "&end_date=" + endDate)
             .andExpect(status().isOk())
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -155,9 +149,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -173,9 +166,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -191,9 +183,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -209,9 +200,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -226,9 +216,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -244,9 +233,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
 
@@ -263,9 +251,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -291,9 +278,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -310,9 +296,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -329,9 +314,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -348,9 +332,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -368,9 +351,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -388,9 +370,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -408,9 +389,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -428,9 +408,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -446,9 +425,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     @Test
@@ -465,9 +443,8 @@ public class LiberataApportionmentTest extends PaymentsDataUtil {
             .andReturn();
 
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
-        List<PaymentDto> payments = response.getPayments();
-        assertNotNull(payments);
-        assertThat(payments.size()).isEqualTo(1);
+
+        assertThat(response.getPayments()).hasSize(1);
     }
 
     private Date parseDate(String date) {

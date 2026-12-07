@@ -33,7 +33,6 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -50,7 +49,6 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 public class PaymentAllocationControllerTest extends PaymentsDataUtil {
 
     private static final String USER_ID = UserResolverBackdoor.CITIZEN_ID;
-    private final static String PAYMENT_REFERENCE_REGEX = "^[RC-]{3}(\\w{4}-){3}(\\w{4})";
     MockMvc mvc;
     @Autowired
     private WebApplicationContext webApplicationContext;
@@ -111,7 +109,7 @@ public class PaymentAllocationControllerTest extends PaymentsDataUtil {
 
     @Test
     public void addInvalidPaymentAllocationTest() throws Exception {
-        Payment payment = populateCardPaymentToDbForPaymentAllocation("1");
+        populateCardPaymentToDbForPaymentAllocation("1");
         PaymentAllocationDto paymentAllocationDto = PaymentAllocationDto.paymentAllocationDtoWith()
             .paymentGroupReference("2018-00000000001")
             .paymentReference("RC-1519-9028-2432-0001")
@@ -121,7 +119,6 @@ public class PaymentAllocationControllerTest extends PaymentsDataUtil {
         restActions
             .post("/payment-allocations", paymentAllocationDto)
             .andExpect(status().isNotFound());
-
     }
 
     @Test
@@ -134,7 +131,6 @@ public class PaymentAllocationControllerTest extends PaymentsDataUtil {
         restActions
             .post("/payment-allocations", paymentAllocationDto)
             .andExpect(status().isUnprocessableEntity());
-
     }
 
     @Test
@@ -147,7 +143,6 @@ public class PaymentAllocationControllerTest extends PaymentsDataUtil {
         restActions
             .post("/payment-allocations", paymentAllocationDto)
             .andExpect(status().isUnprocessableEntity());
-
     }
 
     @Test
@@ -167,10 +162,8 @@ public class PaymentAllocationControllerTest extends PaymentsDataUtil {
 
         PaymentAllocationDto paymentAllocationDto = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentAllocationDto.class);
 
-        assertTrue(paymentAllocationDto.getPaymentReference().equals(request.getPaymentReference()));
-        assertTrue(paymentAllocationDto.getPaymentGroupReference().equals(request.getPaymentGroupReference()));
-        //assertThat(paymentAllocationDto.getDateCreated().getDate()).isEqualTo(new Date().getDate());
-
+        assertThat(paymentAllocationDto.getPaymentReference()).isEqualTo(request.getPaymentReference());
+        assertThat(paymentAllocationDto.getPaymentGroupReference()).isEqualTo(request.getPaymentGroupReference());
     }
 
 
@@ -197,9 +190,8 @@ public class PaymentAllocationControllerTest extends PaymentsDataUtil {
 
         PaymentAllocationDto paymentAllocationDto = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentAllocationDto.class);
 
-        assertTrue(paymentAllocationDto.getPaymentReference().equals(request.getPaymentReference()));
-        assertTrue(paymentAllocationDto.getPaymentGroupReference().equals(request.getPaymentGroupReference()));
-        //assertThat(paymentAllocationDto.getDateCreated().getDate()).isEqualTo(new Date().getDate());
+        assertThat(paymentAllocationDto.getPaymentReference()).isEqualTo(request.getPaymentReference());
+        assertThat(paymentAllocationDto.getPaymentGroupReference()).isEqualTo(request.getPaymentGroupReference());
         assertThat(paymentAllocationDto.getReason()).isEqualTo(request.getReason());
 
     }
@@ -224,9 +216,8 @@ public class PaymentAllocationControllerTest extends PaymentsDataUtil {
 
         PaymentAllocationDto paymentAllocationDto = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentAllocationDto.class);
 
-        assertTrue(paymentAllocationDto.getPaymentReference().equals(request.getPaymentReference()));
-        assertTrue(paymentAllocationDto.getPaymentGroupReference().equals(request.getPaymentGroupReference()));
-        //assertThat(paymentAllocationDto.getDateCreated().getDate()).isEqualTo(new Date().getDate());
+        assertThat(paymentAllocationDto.getPaymentReference()).isEqualTo(request.getPaymentReference());
+        assertThat(paymentAllocationDto.getPaymentGroupReference()).isEqualTo(request.getPaymentGroupReference());
         assertThat(paymentAllocationDto.getUnidentifiedReason()).isEqualTo(request.getUnidentifiedReason());
 
     }
@@ -243,7 +234,7 @@ public class PaymentAllocationControllerTest extends PaymentsDataUtil {
         when(paymentRepository.findByReference(anyString())).thenReturn(Optional.of(payment));
         when(paymentRepository.save(any(Payment.class))).thenReturn(payment);
 
-        MvcResult result = restActions
+        restActions
             .post("/payment-allocations", request)
             .andExpect(status().isNotFound())
             .andReturn();

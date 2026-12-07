@@ -44,8 +44,6 @@ public class AccountControllerTest {
     AccountDto expectedDto = new AccountDto("PBA4324", "accountName", new BigDecimal(100),
         new BigDecimal(100), AccountStatus.ACTIVE, new Date());
 
-    ResponseEntity<AccountStatusError> response;
-
     @Mock
     private AccountService<AccountDto, String> accountServiceMock;
     @InjectMocks
@@ -61,7 +59,7 @@ public class AccountControllerTest {
     public void gettingExistingAccountNumberReturnsAccountDetails() {
 
         //When Account Matches
-        when(accountServiceMock.retrieve(eq("PBA1234"))).thenReturn(expectedDto);
+        when(accountServiceMock.retrieve("PBA1234")).thenReturn(expectedDto);
 
         //When Not Account Matches
         when(accountServiceMock.retrieve(not(eq("PBA1234")))).
@@ -77,7 +75,7 @@ public class AccountControllerTest {
     public void gettingNonExistingAccountNumberThrowsAccountNotFoundException() {
 
         //For Same account return account not found
-        when(accountServiceMock.retrieve(eq("PBA4321"))).thenThrow(RuntimeException.class);
+        when(accountServiceMock.retrieve("PBA4321")).thenThrow(RuntimeException.class);
 
         //For Any other account return account object
         when(accountServiceMock.retrieve(not(eq("PBA4321")))).thenReturn(expectedDto);
@@ -91,14 +89,14 @@ public class AccountControllerTest {
     }
 
     @Test
-    public void gettingNonExistingAccountNumberReturns404() throws Exception {
+    public void gettingNonExistingAccountNumberReturns404() {
         String errorMessage = "errorMessage";
         AccountNotFoundException ex = new AccountNotFoundException(errorMessage);
         assertEquals(errorMessage, accountController.return404(ex));
     }
 
     @Test
-    public void gettingNonExistingAccountNumberReturns503() throws Exception {
+    public void gettingNonExistingAccountNumberReturns503() {
         String errorMessage = "errorMessage";
         LiberataServiceInaccessibleException ex = new LiberataServiceInaccessibleException(errorMessage);
         assertEquals(errorMessage, accountController.return503(ex));
@@ -108,7 +106,7 @@ public class AccountControllerTest {
     public void getLiberataServiceInaccessibleException() {
 
         //For Same account return Auth exception
-        when(accountServiceMock.retrieve(eq("PBA4324"))).thenThrow(OAuth2AuthorizationException.class);
+        when(accountServiceMock.retrieve("PBA4324")).thenThrow(OAuth2AuthorizationException.class);
 
         //For Any other account return account object
         when(accountServiceMock.retrieve(not(eq("PBA4324")))).thenReturn(expectedDto);
