@@ -276,7 +276,7 @@ public class PBAPaymentMapper {
                 .memoline(feeVersionDto.getMemoLine())
                 .nac(feeVersionDto.getNaturalAccountCode())
                 .jurisdiction1(fee2Dto.getJurisdiction1Dto().getName())
-                .jurisdiction2(fee2Dto.getJurisdiction1Dto().getName())
+                .jurisdiction2(fee2Dto.getJurisdiction2Dto().getName())
                 .volume(getVolume(feeDto))
                 .calculatedAmount(feeDto.getCalculatedAmount().toString())
                 .build();

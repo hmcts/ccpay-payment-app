@@ -392,7 +392,9 @@ public class PBAPaymentMapperTest {
         Fee2Dto fee2Dto = Fee2Dto.fee2DtoWith().build();
 
         val jurisdiction1Dto = uk.gov.hmcts.fees2.register.api.contract.Jurisdiction1Dto.jurisdiction1TypeDtoWith().name("J1").build();
+        val jurisdiction2Dto = uk.gov.hmcts.fees2.register.api.contract.Jurisdiction2Dto.jurisdiction2TypeDtoWith().name("J2").build();
         fee2Dto.setJurisdiction1Dto(jurisdiction1Dto);
+        fee2Dto.setJurisdiction2Dto(jurisdiction2Dto);
 
         Map<String, Fee2Dto> feeMap = new HashMap<>();
         feeMap.put("FEE0001", fee2Dto);
@@ -470,7 +472,9 @@ public class PBAPaymentMapperTest {
 
         Fee2Dto fee2Dto = Fee2Dto.fee2DtoWith().build();
         val jurisdiction1Dto = uk.gov.hmcts.fees2.register.api.contract.Jurisdiction1Dto.jurisdiction1TypeDtoWith().name("J2").build();
+        val jurisdiction2Dto = uk.gov.hmcts.fees2.register.api.contract.Jurisdiction2Dto.jurisdiction2TypeDtoWith().name("J2").build();
         fee2Dto.setJurisdiction1Dto(jurisdiction1Dto);
+        fee2Dto.setJurisdiction2Dto(jurisdiction2Dto);
 
         Map<String, Fee2Dto> feeMap = new HashMap<>();
         feeMap.put("FEE0002", fee2Dto);

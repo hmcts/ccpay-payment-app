@@ -112,6 +112,8 @@ java:
           alias: LIBERATA_API_REALTIME_ACCOUNT_USERNAME
         - name: liberata-api-realtime-password
           alias: LIBERATA_API_REALTIME_ACCOUNT_PASSWORD
+        - name: pba-iac-missing-surname-email-to
+          alias: pba.iac.missing.surname.email.to
   postgresql:
     enabled: true
     primary:
