@@ -61,13 +61,16 @@ public class PBAStatusErrorMapper {
 
             payment.setPaymentStatus(PaymentStatus.paymentStatusWith().name("success").build());
             payment.getStatusHistories().getFirst().setStatus(PaymentAccountResponseStatus.SUCCESS.getValue());
+
             LOG.atInfo()
                 .addArgument(() -> LogSanitizer.sanitize(paymentAccountResponse.getMessage()))
                 .addArgument(() -> LogSanitizer.sanitize(accountNumber))
                 .log("Payment request was SUCCESS. {} PBA account {}");
+
         } else if (paymentAccountResponse.getStatus().equals(PaymentAccountResponseStatus.ERROR.getValue())) {
 
             payment.setPaymentStatus(PaymentStatus.paymentStatusWith().name(FAILED).build());
+
             LOG.atInfo()
                 .addArgument(() -> LogSanitizer.sanitize(paymentAccountResponse.getMessage()))
                 .addArgument(() -> LogSanitizer.sanitize(accountNumber))
@@ -76,6 +79,7 @@ public class PBAStatusErrorMapper {
             // check if the reason code is present in the response and if it is mapped to an error code, this done for deleted and on hold accounts.
             if(paymentAccountResponse.getReason() != null ) {
                 payment.getStatusHistories().getFirst().setStatus(payment.getPaymentStatus().getName());
+
                 if (isAnAccountOnHold(paymentAccountResponse)) {
                     payment.getStatusHistories().getFirst().setErrorCode(PBA_REASON_CODE_MAP.get(ON_HOLD));
                     payment.getStatusHistories().getFirst().setMessage(PBA_MESSAGES_CODE_MAP.get(ON_HOLD));
@@ -111,6 +115,10 @@ public class PBAStatusErrorMapper {
 
         if (paymentAccountResponse.getMessage().equals("Exceeded credit limit.")){
             return PBA_MESSAGES_CODE_MAP.get(paymentAccountResponse.getMessage()).replace("{tradingName}", paymentAccountResponse.getTrading_name());
+        }
+
+        if (paymentAccountResponse.getErrors()!=null  && !paymentAccountResponse.getErrors().isEmpty()){
+            return paymentAccountResponse.getMessage() +" with errors: " + paymentAccountResponse.getErrors().stream().collect(java.util.stream.Collectors.joining("[]"));
         }
         return paymentAccountResponse.getMessage();
     }
