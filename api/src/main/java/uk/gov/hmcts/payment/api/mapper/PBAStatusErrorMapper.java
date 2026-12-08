@@ -118,7 +118,7 @@ public class PBAStatusErrorMapper {
         }
 
         if (paymentAccountResponse.getErrors()!=null  && !paymentAccountResponse.getErrors().isEmpty()){
-            return paymentAccountResponse.getMessage() +" with errors: " + paymentAccountResponse.getErrors().stream().collect(java.util.stream.Collectors.joining("[]"));
+            return paymentAccountResponse.getMessage();
         }
         return paymentAccountResponse.getMessage();
     }
