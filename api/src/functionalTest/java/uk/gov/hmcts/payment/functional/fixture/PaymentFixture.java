@@ -164,8 +164,8 @@ public class PaymentFixture {
             .fees(Lists.newArrayList(
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(amountString))
-                    .code("FEE0001")
-                    .version("1")
+                    .code("FEE0229")
+                    .version("6")
                     .build())
             )
             .build();
@@ -180,15 +180,15 @@ public class PaymentFixture {
             .caseReference("aCaseReference")
             .service(service)
             .currency(CurrencyCode.GBP)
-            .siteId("AAA7")
+            .siteId("AAA6")
             .customerReference("CUST101")
             .organisationName("ORG101")
             .accountNumber("PBAFUNC12345")
             .fees(Lists.newArrayList(
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(amountString))
-                    .code("FEE0001")
-                    .version("1")
+                    .code("FEE0207")
+                    .version("6")
                     .build())
             )
             .build();
@@ -256,8 +256,8 @@ public class PaymentFixture {
             .fees(Lists.newArrayList(
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(amountString))
-                    .code("FEE0001")
-                    .version("1")
+                    .code("FEE0309")
+                    .version("6")
                     .build())
             )
             .build();
@@ -303,8 +303,8 @@ public class PaymentFixture {
             .fees(Lists.newArrayList(
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(amountString))
-                    .code("FEE0001")
-                    .version("1")
+                    .code("FEE0219")
+                    .version("8")
                     .feeAmount(new BigDecimal(amountString))
                     .build())
             )
@@ -313,7 +313,7 @@ public class PaymentFixture {
 
     public static CreditAccountPaymentRequest aPbaPaymentRequestForProbateWithFeeCode(
         final String amountString, final String feeCode, final String service, final String pbaAccountNumber, String ccdCaseNumber) {
-        return PaymentFixture.aPbaPaymentRequestForProbateWithFeeCode(amountString, feeCode, service, pbaAccountNumber, ccdCaseNumber, "1");
+        return PaymentFixture.aPbaPaymentRequestForProbateWithFeeCode(amountString, feeCode, service, pbaAccountNumber, ccdCaseNumber, "8");
     }
 
     public static CreditAccountPaymentRequest aPbaPaymentRequestForProbateWithFeeCode(
@@ -364,12 +364,12 @@ public class PaymentFixture {
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(feeAmount1))
                     .code(feeCode1)
-                    .version("1")
+                    .version("8")
                     .build(),
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(feeAmount2))
                     .code(feeCode2)
-                    .version("5")
+                    .version("1")
                     .build())
             )
             .build();

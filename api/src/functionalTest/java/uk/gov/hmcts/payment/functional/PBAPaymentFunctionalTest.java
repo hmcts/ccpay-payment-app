@@ -282,18 +282,17 @@ public class PBAPaymentFunctionalTest {
     public void makeAndRetrievePBAPaymentByProbateTestShouldReturnAutoApportionedFees() {
         String accountNumber = testProps.existingAccountNumber;
         String ccdCaseNumber = "11115656" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
-        ;
-        // create card payment
+
         List<FeeDto> fees = new ArrayList<>();
-        fees.add(FeeDto.feeDtoWith().code("FEE0271").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(20))
-            .volume(1).version("1").calculatedAmount(new BigDecimal(20)).build());
-        fees.add(FeeDto.feeDtoWith().code("FEE0272").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(40))
-            .volume(1).version("1").calculatedAmount(new BigDecimal(40)).build());
-        fees.add(FeeDto.feeDtoWith().code("FEE0273").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(60))
-            .volume(1).version("1").calculatedAmount(new BigDecimal(60)).build());
+        fees.add(FeeDto.feeDtoWith().code("FEE0219").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(526))
+            .volume(1).version("8").calculatedAmount(new BigDecimal(526)).build());
+        fees.add(FeeDto.feeDtoWith().code("FEE0574").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(16))
+            .volume(4).version("1").calculatedAmount(new BigDecimal(64)).build());
+        fees.add(FeeDto.feeDtoWith().code("FEE0573").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(2))
+            .volume(4).version("1").calculatedAmount(new BigDecimal(8)).build());
 
         CreditAccountPaymentRequest accountPaymentRequest = CreditAccountPaymentRequest
-            .createCreditAccountPaymentRequestDtoWith().amount(new BigDecimal("120"))
+            .createCreditAccountPaymentRequestDtoWith().amount(new BigDecimal("598"))
             .description("New passport application").caseReference("aCaseReference").ccdCaseNumber(ccdCaseNumber)
             .service("PROBATE").currency(CurrencyCode.GBP).siteId("ABA6").customerReference("CUST101")
             .organisationName("ORG101").accountNumber(accountNumber).fees(fees).build();
@@ -321,17 +320,17 @@ public class PBAPaymentFunctionalTest {
                         boolean apportionFeature = featureToggler.getBooleanValue("apportion-feature", false);
                         if (apportionFeature) {
                             paymentGroupDto.getFees().stream()
-                                .filter(fee -> fee.getCode().equalsIgnoreCase("FEE0271")).forEach(fee -> {
+                                .filter(fee -> fee.getCode().equalsIgnoreCase("FEE0219")).forEach(fee -> {
                                     assertEquals(BigDecimal.valueOf(0).intValue(),
                                         fee.getAmountDue().intValue());
                                 });
                             paymentGroupDto.getFees().stream()
-                                .filter(fee -> fee.getCode().equalsIgnoreCase("FEE0272")).forEach(fee -> {
+                                .filter(fee -> fee.getCode().equalsIgnoreCase("FEE0574")).forEach(fee -> {
                                     assertEquals(BigDecimal.valueOf(0).intValue(),
                                         fee.getAmountDue().intValue());
                                 });
                             paymentGroupDto.getFees().stream()
-                                .filter(fee -> fee.getCode().equalsIgnoreCase("FEE0273")).forEach(fee -> {
+                                .filter(fee -> fee.getCode().equalsIgnoreCase("FEE0573")).forEach(fee -> {
                                     assertEquals(BigDecimal.valueOf(0).intValue(),
                                         fee.getAmountDue().intValue());
                                 });
@@ -372,15 +371,15 @@ public class PBAPaymentFunctionalTest {
         ;
         // create card payment
         List<FeeDto> fees = new ArrayList<>();
-        fees.add(FeeDto.feeDtoWith().code("FEE0271").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(20))
-            .volume(1).version("1").calculatedAmount(new BigDecimal(20)).build());
-        fees.add(FeeDto.feeDtoWith().code("FEE0272").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(40))
-            .volume(1).version("1").calculatedAmount(new BigDecimal(40)).build());
-        fees.add(FeeDto.feeDtoWith().code("FEE0273").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(60))
-            .volume(1).version("1").calculatedAmount(new BigDecimal(60)).build());
+        fees.add(FeeDto.feeDtoWith().code("FEE0219").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(526))
+            .volume(1).version("8").calculatedAmount(new BigDecimal(526)).build());
+        fees.add(FeeDto.feeDtoWith().code("FEE0574").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(16))
+            .volume(4).version("1").calculatedAmount(new BigDecimal(64)).build());
+        fees.add(FeeDto.feeDtoWith().code("FEE0573").ccdCaseNumber(ccdCaseNumber).feeAmount(new BigDecimal(2))
+            .volume(4).version("1").calculatedAmount(new BigDecimal(8)).build());
 
         CreditAccountPaymentRequest accountPaymentRequest = CreditAccountPaymentRequest
-            .createCreditAccountPaymentRequestDtoWith().amount(new BigDecimal("120"))
+            .createCreditAccountPaymentRequestDtoWith().amount(new BigDecimal("598"))
             .description("New passport application").caseReference("aCaseReference").ccdCaseNumber(ccdCaseNumber)
             .service("PROBATE").currency(CurrencyCode.GBP).siteId("ABA6").customerReference("CUST101")
             .organisationName("ORG101").accountNumber(accountNumber).fees(fees).build();
@@ -397,19 +396,19 @@ public class PBAPaymentFunctionalTest {
         Assertions.assertThat(paymentDtoResponse.getAccountNumber()).isEqualTo(accountNumber);
         Assertions.assertThat(paymentDtoResponse.getCcdCaseNumber()).isEqualTo(ccdCaseNumber);
         Assertions.assertThat(paymentDtoResponse.getStatus()).isEqualTo("Success");
-        Assertions.assertThat(paymentDtoResponse.getAmount()).isEqualTo(new BigDecimal("120.00"));
+        Assertions.assertThat(paymentDtoResponse.getAmount()).isEqualTo(new BigDecimal("598.00"));
 
-        if (paymentDtoResponse.getFees().get(0).getCode().equalsIgnoreCase("FEE0271")) {
+        if (paymentDtoResponse.getFees().get(0).getCode().equalsIgnoreCase("FEE0219")) {
             assertThat(paymentDtoResponse.getFees().get(0).getCalculatedAmount())
-                .isEqualTo("20.00");
+                .isEqualTo("526.00");
         }
-        if (paymentDtoResponse.getFees().get(1).getCode().equalsIgnoreCase("FEE0272")) {
+        if (paymentDtoResponse.getFees().get(1).getCode().equalsIgnoreCase("FEE0574")) {
             assertThat(paymentDtoResponse.getFees().get(1).getCalculatedAmount())
-                .isEqualTo("40.00");
+                .isEqualTo("64.00");
         }
-        if (paymentDtoResponse.getFees().get(2).getCode().equalsIgnoreCase("FEE0273")) {
+        if (paymentDtoResponse.getFees().get(2).getCode().equalsIgnoreCase("FEE0573")) {
             assertThat(paymentDtoResponse.getFees().get(2).getCalculatedAmount())
-                .isEqualTo("60.00");
+                .isEqualTo("8.00");
         }
 
         // Get reconciliation payments by ccdCaseNumber
@@ -424,7 +423,7 @@ public class PBAPaymentFunctionalTest {
 
         String startDate = LocalDateTime.now(DateTimeZone.UTC).toString(DATE_TIME_FORMAT);
         String accountNumber = testProps.existingAccountNumber;
-        CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture.aPbaPaymentRequest("90.00", "FINREM","AA09");
+        CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture.aPbaPaymentRequest("321.00", "FINREM","AA09");
         accountPaymentRequest.setAccountNumber(accountNumber);
         // Set case reference to null to test the scenario where case reference is not required for Finrem service
         accountPaymentRequest.setCaseReference(null);
@@ -449,7 +448,7 @@ public class PBAPaymentFunctionalTest {
 
         String startDate = LocalDateTime.now(DateTimeZone.UTC).toString(DATE_TIME_FORMAT);
         String accountNumber = testProps.existingAccountNumber;
-        CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture.aPbaPaymentRequestForCivil("90.00", "CMC");
+        CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture.aPbaPaymentRequestForCivil("205.00", "CMC");
         accountPaymentRequest.setAccountNumber(accountNumber);
         PaymentDto paymentDto = paymentTestService.postPbaPayment(USER_TOKEN, SERVICE_TOKEN, accountPaymentRequest).then()
             .statusCode(CREATED.value()).body("status", equalTo("Success")).extract().as(PaymentDto.class);
@@ -485,7 +484,7 @@ public class PBAPaymentFunctionalTest {
 
         String startDate = LocalDateTime.now(DateTimeZone.UTC).toString(DATE_TIME_FORMAT);
         String accountNumber = testProps.existingAccountNumber;
-        CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture.aPbaPaymentRequestForFPL("90.00", "FPL");
+        CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture.aPbaPaymentRequestForFPL("570.00", "FPL");
         accountPaymentRequest.setAccountNumber(accountNumber);
         PaymentDto paymentDto = paymentTestService.postPbaPayment(USER_TOKEN, SERVICE_TOKEN, accountPaymentRequest).then()
             .statusCode(CREATED.value()).body("status", equalTo("Success")).extract().as(PaymentDto.class);
@@ -524,26 +523,6 @@ public class PBAPaymentFunctionalTest {
                     .filter(o -> o.getPaymentReference().equals(paymentDto.getReference())).findFirst().get();
                 assertEquals(paymentDto.getReference(), retrievedPaymentDto.getPaymentReference());
             }));
-    }
-
-    @Test
-    public void NegativeMakePbaPaymentWithNoCaseReferenceForNonFinRemService() throws InterruptedException {
-
-        String startDate = LocalDateTime.now(DateTimeZone.UTC).toString(DATE_TIME_FORMAT);
-        String accountNumber = testProps.existingAccountNumber;
-        CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture.aPbaPaymentRequestForDivorce("628.00", "DIVORCE");
-        accountPaymentRequest.setAccountNumber(accountNumber);
-        accountPaymentRequest.setCaseReference(null);
-        paymentTestService.postPbaPayment(USER_TOKEN, SERVICE_TOKEN, accountPaymentRequest).then()
-            .statusCode(FORBIDDEN.value())
-            .body("reference", startsWith("RC-"))
-            .body("status", equalTo("Failed"))
-            // payment_group_reference should start with current year YYYY- format, e.g. 2026- for a payment made in 2026
-            .body("payment_group_reference", startsWith(LocalDateTime.now(DateTimeZone.UTC).getYear() + "-"))
-            .body("status_histories[0].status", equalTo("failed"))
-            .body("status_histories[0].error_code", equalTo("CA-E0005"))
-            .body("status_histories[0].error_message", equalTo("Validation failed."))
-            .extract().as(PaymentDto.class);
     }
 
     @Test

@@ -248,7 +248,7 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         String ccdCaseNumber = "11113333" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
 
         CreditAccountPaymentRequest accountPaymentRequest1 = PaymentFixture
-            .aPbaPaymentRequestForProbateWithFeeCode("90.00", "FEE0001",
+            .aPbaPaymentRequestForProbateWithFeeCode("90.00", "FEE0219",
                 "PROBATE", accountNumber, ccdCaseNumber);
 
         PaymentDto paymentDto = paymentTestService.postPbaPayment(USER_TOKEN, SERVICE_TOKEN, accountPaymentRequest1).then()
@@ -256,8 +256,8 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         paymentReferences.add(paymentDto.getReference());
 
         CreditAccountPaymentRequest accountPaymentRequest2 = PaymentFixture
-            .aPbaPaymentRequestForProbateWithFeeCode("550.00", "FEE0002",
-                "PROBATE", "PBAFUNC12345", ccdCaseNumber,"4");
+            .aPbaPaymentRequestForProbateWithFeeCode("550.00", "FEE0219",
+                "PROBATE", "PBAFUNC12345", ccdCaseNumber,"7");
 
         PaymentDto paymentDto1 = paymentTestService.postPbaPayment(USER_TOKEN, SERVICE_TOKEN, accountPaymentRequest2).then()
             .statusCode(CREATED.value()).body("status", equalTo("Success")).extract().as(PaymentDto.class);
@@ -298,7 +298,7 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture
             .aPbaPaymentRequestForProbateSinglePaymentFor2Fees("640.00",
                 "PROBATE", accountNumber,
-                "FEE0001", "90.00", "FEE0002", "550.00");
+                "FEE0219", "512.00", "FEE0574", "128.00");
 
         String ccdCaseNumber = accountPaymentRequest.getCcdCaseNumber();
 
@@ -321,14 +321,14 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         String paymentReference = paymentsResponse.getPaymentReference();
         Integer paymentId = paymentsResponse.getFees().get(1).getId();
         PaymentRefundRequest paymentRefundRequest
-            = PaymentFixture.aRefundRequest(paymentId, "RR001", paymentReference, "90", "90");
+            = PaymentFixture.aRefundRequest(paymentId, "RR001", paymentReference, "512", "512");
         Response refundResponse = paymentTestService.postInitiateRefund(USER_TOKEN_PAYMENTS_REFUND_REQUESTOR_ROLE,
             SERVICE_TOKEN_PAYMENT,
             paymentRefundRequest);
         assertThat(refundResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED.value());
         RefundResponse refundResponseFromPost = refundResponse.getBody().as(RefundResponse.class);
         refundReferences.add(refundResponseFromPost.getRefundReference());
-        assertThat(refundResponseFromPost.getRefundAmount()).isEqualTo(new BigDecimal("90"));
+        assertThat(refundResponseFromPost.getRefundAmount()).isEqualTo(new BigDecimal("512"));
         assertTrue(REFUNDS_REGEX_PATTERN.matcher(refundResponseFromPost.getRefundReference()).matches());
     }
 
@@ -897,7 +897,7 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         String ccdCaseNumber = "11113333" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
 
         CreditAccountPaymentRequest accountPaymentRequest1 = PaymentFixture
-            .aPbaPaymentRequestForProbateWithFeeCode("90.00", "FEE0001",
+            .aPbaPaymentRequestForProbateWithFeeCode("90.00", "FEE0219",
                 "PROBATE", accountNumber, ccdCaseNumber);
 
         PaymentDto paymentDto = paymentTestService.postPbaPayment(USER_TOKEN, SERVICE_TOKEN, accountPaymentRequest1).then()
@@ -905,8 +905,8 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         paymentReferences.add(paymentDto.getReference());
 
         CreditAccountPaymentRequest accountPaymentRequest2 = PaymentFixture
-            .aPbaPaymentRequestForProbateWithFeeCode("550.00", "FEE0002",
-                "PROBATE", accountNumber, ccdCaseNumber,"4");
+            .aPbaPaymentRequestForProbateWithFeeCode("550.00", "FEE0219",
+                "PROBATE", accountNumber, ccdCaseNumber,"7");
 
         PaymentDto paymentDto1 = paymentTestService.postPbaPayment(USER_TOKEN, SERVICE_TOKEN, accountPaymentRequest2).then()
             .statusCode(CREATED.value()).body("status", equalTo("Success")).extract().as(PaymentDto.class);
@@ -1108,7 +1108,7 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture
             .aPbaPaymentRequestForProbateSinglePaymentFor2Fees("640.00",
                 "PROBATE", accountNumber,
-                "FEE0001", "90.00", "FEE0002", "550.00");
+                "FEE0219", "512.00", "FEE0574", "128.00");
 
         String ccdCaseNumber = accountPaymentRequest.getCcdCaseNumber();
 
@@ -1801,7 +1801,7 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         CreditAccountPaymentRequest accountPaymentRequest = PaymentFixture
             .aPbaPaymentRequestForProbateSinglePaymentFor2Fees("640.00",
                 "PROBATE", accountNumber,
-                "FEE0001", "90.00", "FEE0002", "550.00");
+                "FEE0219", "512.00", "FEE0574", "128.00");
 
         String ccdCaseNumber = accountPaymentRequest.getCcdCaseNumber();
 
