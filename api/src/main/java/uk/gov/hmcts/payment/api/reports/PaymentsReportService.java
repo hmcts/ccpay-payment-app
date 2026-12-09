@@ -161,7 +161,7 @@ public class PaymentsReportService {
     private void sendEmail(Email email, byte[] paymentsCsvByteArray, String csvFileName) {
         email.setAttachments(newArrayList(csv(paymentsCsvByteArray, csvFileName)));
         emailService.sendEmail(email);
-        LOG.info("PaymentsReportService - Payments report email sent to {}", Arrays.toString(email.getTo()));
+        LOG.info("PaymentsReportService - Payments report email sent");
     }
 
     private byte[] createPaymentsCsvByteArray(List<PaymentDto> payments, String paymentsCsvFileName, PaymentReportConfig reportConfig) {
