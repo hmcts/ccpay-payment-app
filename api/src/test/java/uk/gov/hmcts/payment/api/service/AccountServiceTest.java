@@ -37,9 +37,6 @@ public class AccountServiceTest {
 
     @Before
     public void setUp() {
-        // Setup mock behavior
-        TokenResponse tokenResponse = new TokenResponse("mockAccessToken", 0, 0);
-        when(liberataRealTimeAPI.getValidToken()).thenReturn(tokenResponse);
     }
 
     @Test
@@ -74,7 +71,7 @@ public class AccountServiceTest {
         String pbaCode = "PBA1234332";
 
         // Simulate a scenario where the restTemplate throws an HttpClientErrorException
-        when(liberataRealTimeAPI.getAccountDetails(any(), eq(pbaCode)))
+        when(liberataRealTimeAPI.getAccountDetails( eq(pbaCode)))
             .thenThrow(HttpClientErrorException.class);
 
         // Act
@@ -87,7 +84,7 @@ public class AccountServiceTest {
         String pbaCode = "PBA1234332";
 
         // Simulate a scenario where the restTemplate throws a ResourceAccessException
-        when(liberataRealTimeAPI.getAccountDetails(any(), eq(pbaCode)))
+        when(liberataRealTimeAPI.getAccountDetails(eq(pbaCode)))
             .thenThrow(ResourceAccessException.class);
 
         // Act
@@ -102,7 +99,7 @@ public class AccountServiceTest {
             new BigDecimal(7000), AccountStatus.ACTIVE, new Date());
 
         // Mock restTemplate behavior
-        when(liberataRealTimeAPI.getAccountDetails(any(), eq(pbaCode)))
+        when(liberataRealTimeAPI.getAccountDetails( eq(pbaCode)))
             .thenReturn(externalAccount);
 
         // Act
