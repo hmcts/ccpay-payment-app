@@ -32,6 +32,7 @@ import uk.gov.hmcts.payment.api.service.CallbackService;
 import uk.gov.hmcts.payment.api.service.DelegatingPaymentService;
 import uk.gov.hmcts.payment.api.service.FeePayApportionService;
 import uk.gov.hmcts.payment.api.service.IacService;
+import uk.gov.hmcts.payment.api.service.LiberataRTIdentity;
 import uk.gov.hmcts.payment.api.service.LiberataRealTimeAPI;
 import uk.gov.hmcts.payment.api.service.LoggingCreditAccountPaymentService;
 import uk.gov.hmcts.payment.api.service.PaymentServiceImpl;
@@ -79,9 +80,15 @@ public class CreditAccountPaymentProviderTestConfiguration {
         return Mockito.mock(RestTemplate.class);
     }
 
+
     @Bean
     public LiberataRealTimeAPI liberataRealTimeAPI() {
         return Mockito.mock(LiberataRealTimeAPI.class);
+    }
+
+    @Bean
+    public LiberataRTIdentity liberataRTIdentity() {
+        return Mockito.mock(LiberataRTIdentity.class);
     }
 
     @Bean
