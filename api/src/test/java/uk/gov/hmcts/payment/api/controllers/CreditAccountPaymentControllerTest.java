@@ -57,6 +57,7 @@ import uk.gov.hmcts.payment.api.model.PaymentStatus;
 import uk.gov.hmcts.payment.api.model.StatusHistory;
 import uk.gov.hmcts.payment.api.reports.FeesService;
 import uk.gov.hmcts.payment.api.service.IacService;
+import uk.gov.hmcts.payment.api.service.LiberataRTIdentity;
 import uk.gov.hmcts.payment.api.service.LiberataRealTimeAPI;
 import uk.gov.hmcts.payment.api.service.PaymentService;
 import uk.gov.hmcts.payment.api.service.ReferenceDataService;
@@ -120,6 +121,9 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
     @MockitoBean
     protected  LiberataRealTimeAPI liberataRealTimeAPI;
 
+    @MockitoBean
+    private LiberataRTIdentity liberataRTIdentity;
+
     @Mock
     private PaymentService paymentService;
 
@@ -156,7 +160,7 @@ public class CreditAccountPaymentControllerTest extends PaymentsDataUtil {
         MockitoAnnotations.initMocks(this);
         mvc = webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
         this.restActions = new RestActions(mvc, serviceRequestAuthorizer, userRequestAuthorizer, objectMapper);
-        when(liberataRealTimeAPI.getValidToken()).thenReturn(createTestTokenResponse());
+        when(liberataRTIdentity.getValidToken()).thenReturn(createTestTokenResponse());
 
 
         restActions

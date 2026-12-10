@@ -244,7 +244,6 @@ public class PBAStatusErrorMapperTest {
         // prepare token and stub getValidToken by spying the injected instance
         TokenResponse token = new TokenResponse("plain-text-token", 1000000L, System.currentTimeMillis());
         LiberataRealTimeAPI spyApi = spy(liberataRealTimeAPI);
-        doReturn(token).when(spyApi).getValidToken();
 
         // prepare expected PaymentAccountResponse
         PaymentAccountResponse expected = PaymentAccountResponse.paymentDtoWith()
@@ -276,7 +275,6 @@ public class PBAStatusErrorMapperTest {
 
         TokenResponse token = new TokenResponse("plain-text-token", 1000000L, System.currentTimeMillis());
         LiberataRealTimeAPI spyApi = spy(liberataRealTimeAPI);
-        doReturn(token).when(spyApi).getValidToken();
 
         PaymentAccountResponse errorResp = PaymentAccountResponse.paymentDtoWith()
             .status("error")
@@ -312,7 +310,6 @@ public class PBAStatusErrorMapperTest {
 
         TokenResponse token = new TokenResponse("plain-text-token", 1000000L, System.currentTimeMillis());
         LiberataRealTimeAPI spyApi = spy(liberataRealTimeAPI);
-        doReturn(token).when(spyApi).getValidToken();
 
         HttpClientErrorException httpEx = mock(HttpClientErrorException.class);
         when(httpEx.getResponseBodyAs(PaymentAccountResponse.class)).thenThrow(new RuntimeException("parse fail"));
