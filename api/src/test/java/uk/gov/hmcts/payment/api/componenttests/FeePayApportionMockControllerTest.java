@@ -25,6 +25,7 @@ import java.util.Date;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.mockito.Mockito.when;
 
 @RunWith(SpringRunner.class)
@@ -334,6 +335,80 @@ public class FeePayApportionMockControllerTest {
         feePayApportionService.processFeePayApportion(feePayApportionCCDCase);
         //Based on Amount Due
         assertEquals(new BigDecimal(500), feePayApportionCCDCase.getFees().get(0).getAmountDue());
+    }
+
+    @Test
+    public void DuplicatePaymentForFullyPaidFeeCreatesSurplusApportionment() throws CheckDigitException {
+
+        String ccdCase = "1111222233339999";
+        BigDecimal paymentAmount = new BigDecimal("62");
+
+        when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(true);
+
+        List<Timestamp> feeCreatedDates = List.of(parseDate("01.08.2020"));
+        List<Date> paymentCreatedDates = List.of(parseDate("01.09.2020"));
+        List<PaymentFeeLink> paymentFeeLinks = getPaymentFeeLinks(1);
+        List<Payment> payments = getPayments(ccdCase, List.of(paymentAmount), paymentCreatedDates, 1);
+        PaymentFee fee = getFees(ccdCase, List.of(paymentAmount), List.of(BigDecimal.ZERO), feeCreatedDates, 1).get(0);
+        fee.setAmountDue(BigDecimal.ZERO);
+
+        FeePayApportionCCDCase feePayApportionCCDCase = FeePayApportionCCDCase.feePayApportionCCDCaseWith()
+            .ccdCaseNo(ccdCase)
+            .feePayGroups(paymentFeeLinks)
+            .fees(List.of(fee))
+            .payments(payments)
+            .build();
+
+        feePayApportionService.processFeePayApportion(feePayApportionCCDCase);
+
+        List<FeePayApportion> feePayApportions = paymentFeeLinks.get(0).getApportions();
+        assertNotNull(feePayApportions);
+        assertEquals(1, feePayApportions.size());
+
+        FeePayApportion feePayApportion = feePayApportions.get(0);
+        assertEquals(payments.get(0).getId(), feePayApportion.getPaymentId());
+        assertEquals(fee.getId(), feePayApportion.getFeeId());
+        assertEquals(0, feePayApportion.getApportionAmount().compareTo(BigDecimal.ZERO));
+        assertEquals(0, feePayApportion.getCallSurplusAmount().compareTo(paymentAmount));
+    }
+
+    @Test
+    public void MultipleDuplicatePaymentsCreateSeparateSurplusApportionments() throws CheckDigitException {
+
+        String ccdCase = "1111222244449999";
+        BigDecimal firstPaymentAmount = new BigDecimal("62");
+        BigDecimal secondPaymentAmount = new BigDecimal("62");
+
+        when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(true);
+
+        List<Timestamp> feeCreatedDates = List.of(parseDate("01.08.2020"));
+        List<Date> paymentCreatedDates = List.of(parseDate("01.09.2020"), parseDate("01.10.2020"));
+        List<PaymentFeeLink> paymentFeeLinks = getPaymentFeeLinks(1);
+        List<Payment> payments = getPayments(ccdCase, List.of(firstPaymentAmount, secondPaymentAmount), paymentCreatedDates, 2);
+        PaymentFee fee = getFees(ccdCase, List.of(firstPaymentAmount), List.of(BigDecimal.ZERO), feeCreatedDates, 1).get(0);
+        fee.setAmountDue(BigDecimal.ZERO);
+
+        FeePayApportionCCDCase feePayApportionCCDCase = FeePayApportionCCDCase.feePayApportionCCDCaseWith()
+            .ccdCaseNo(ccdCase)
+            .feePayGroups(paymentFeeLinks)
+            .fees(List.of(fee))
+            .payments(payments)
+            .build();
+
+        feePayApportionService.processFeePayApportion(feePayApportionCCDCase);
+
+        List<FeePayApportion> feePayApportions = paymentFeeLinks.get(0).getApportions();
+        assertNotNull(feePayApportions);
+        assertEquals(2, feePayApportions.size());
+
+        for (Payment payment : payments) {
+            FeePayApportion paymentApportion = feePayApportions.stream()
+                .filter(apportion -> payment.getId().equals(apportion.getPaymentId()))
+                .findFirst()
+                .orElseThrow();
+            assertEquals(0, paymentApportion.getApportionAmount().compareTo(BigDecimal.ZERO));
+            assertEquals(0, paymentApportion.getCallSurplusAmount().compareTo(payment.getAmount()));
+        }
     }
 
     private List<PaymentFeeLink> getPaymentFeeLinks(int count) throws CheckDigitException {
