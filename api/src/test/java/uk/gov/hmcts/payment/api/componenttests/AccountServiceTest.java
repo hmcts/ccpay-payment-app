@@ -62,8 +62,7 @@ class AccountServiceTest {
             new BigDecimal(100), AccountStatus.ACTIVE, new Date());
         ResponseEntity<AccountDto> expectedResponse = ResponseEntity.ok(expectedDto);
         TokenResponse tokenResponse = new TokenResponse("accessToken", 0, 0);
-        when(liberataRealTimeAPI.getValidToken()).thenReturn(tokenResponse);
-        when(liberataRealTimeAPI.getAccountDetails("accessToken", pbaCode)).thenReturn(expectedDto);
+        when(liberataRealTimeAPI.getAccountDetails( pbaCode)).thenReturn(expectedDto);
         when(restTemplate.exchange(baseUrl + "/" + pbaCode, HttpMethod.GET, entity, AccountDto.class)).thenReturn(expectedResponse);
         assertEquals(expectedDto, accountServiceImpl.retrieve(pbaCode));
     }
