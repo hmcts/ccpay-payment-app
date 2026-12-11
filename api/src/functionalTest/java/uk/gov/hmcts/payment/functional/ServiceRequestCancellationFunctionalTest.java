@@ -26,6 +26,7 @@ import uk.gov.hmcts.payment.api.dto.PaymentGroupDto;
 import uk.gov.hmcts.payment.api.dto.RemissionRequest;
 import uk.gov.hmcts.payment.api.dto.RetroRemissionRequest;
 import uk.gov.hmcts.payment.api.dto.ServiceRequestResponseDto;
+import uk.gov.hmcts.payment.api.dto.TelephonyCallbackDto;
 import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestCancelDto;
 import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestDto;
 import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestFeeDto;
@@ -58,8 +59,11 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.text.MatchesPattern.matchesPattern;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.CREATED;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NO_CONTENT;
+import static org.springframework.http.HttpStatus.PRECONDITION_FAILED;
 
 @RunWith(SpringIntegrationSerenityRunner.class)
 @ContextConfiguration(classes = TestContextConfiguration.class)
@@ -80,6 +84,7 @@ public class ServiceRequestCancellationFunctionalTest {
     private static List<String> userEmails = new ArrayList<>();
     private String paymentReference;
     private static String USER_TOKEN_PAYMENT;
+    private static String INVALID_USER_TOKEN_PAYMENT;
     private static String SERVICE_TOKEN;
     private static boolean TOKENS_INITIALIZED = false;
     private static final Pattern SERVICE_REQUEST_REGEX_PATTERN =
@@ -99,6 +104,10 @@ public class ServiceRequestCancellationFunctionalTest {
             User user1 = idamService.createUserWith("payments");
             USER_TOKEN_PAYMENT = user1.getAuthorisationToken();
             userEmails.add(user1.getEmail());
+
+            User user2 = idamService.createUserWith("caseworker");
+            INVALID_USER_TOKEN_PAYMENT = user2.getAuthorisationToken();
+            userEmails.add(user2.getEmail());
             SERVICE_TOKEN = s2sTokenService.getS2sToken(testProps.s2sServiceName, testProps.s2sServiceSecret);
             TOKENS_INITIALIZED = true;
         }
@@ -179,6 +188,227 @@ public class ServiceRequestCancellationFunctionalTest {
     }
 
     @Test
+    public void manual_cancel_service_request_with_no_reason_should_return_400() {
+        String ccdCaseNumber = "11116464" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
+
+        ServiceRequestDto serviceRequestDto = ServiceRequestDto.serviceRequestDtoWith()
+            .hmctsOrgId("ABA5")
+            .ccdCaseNumber(ccdCaseNumber)
+            .caseReference("EUROPA-1234")
+            .casePaymentRequest(getCasePaymentRequest())
+            .callBackUrl("http://callback.hmcts.net")
+            .fees(Arrays.asList(ServiceRequestFeeDto.feeDtoWith()
+                .calculatedAmount(BigDecimal.valueOf(263.00))
+                .code("FEE0336")
+                .version("1")
+                .build()))
+            .build();
+
+        Response createServiceRequestResponse
+            = serviceRequestTestService.createServiceRequest(USER_TOKEN_PAYMENT, SERVICE_TOKEN,
+            serviceRequestDto);
+        assertThat(createServiceRequestResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED.value());
+        ServiceRequestResponseDto serviceRequestResponseDto = createServiceRequestResponse.getBody().as(ServiceRequestResponseDto.class);
+        assertThat(serviceRequestResponseDto.getServiceRequestReference()).matches(SERVICE_REQUEST_REGEX_PATTERN);
+
+        // cancel the service request
+        ServiceRequestCancelDto serviceRequestCancelDto = ServiceRequestCancelDto.cancelDtoWith()
+            .reason("")
+            .build();
+
+        Response cancelServiceRequestResponse
+            = serviceRequestTestService.manualCancelServiceRequest(USER_TOKEN_PAYMENT, SERVICE_TOKEN,
+            serviceRequestResponseDto.getServiceRequestReference(), serviceRequestCancelDto);
+        assertThat(cancelServiceRequestResponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(cancelServiceRequestResponse.getBody().asString()).isEqualTo("Cancellation reason needs to be supplied for manual service request cancellation");
+    }
+
+    @Test
+    public void manual_cancel_service_request_with_invalid_auth_header_should_return_403() {
+        String ccdCaseNumber = "11116464" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
+
+        ServiceRequestDto serviceRequestDto = ServiceRequestDto.serviceRequestDtoWith()
+            .hmctsOrgId("ABA5")
+            .ccdCaseNumber(ccdCaseNumber)
+            .caseReference("EUROPA-1234")
+            .casePaymentRequest(getCasePaymentRequest())
+            .callBackUrl("http://callback.hmcts.net")
+            .fees(Arrays.asList(ServiceRequestFeeDto.feeDtoWith()
+                .calculatedAmount(BigDecimal.valueOf(263.00))
+                .code("FEE0336")
+                .version("1")
+                .build()))
+            .build();
+
+        Response createServiceRequestResponse
+            = serviceRequestTestService.createServiceRequest(USER_TOKEN_PAYMENT, SERVICE_TOKEN,
+            serviceRequestDto);
+        assertThat(createServiceRequestResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED.value());
+        ServiceRequestResponseDto serviceRequestResponseDto = createServiceRequestResponse.getBody().as(ServiceRequestResponseDto.class);
+        assertThat(serviceRequestResponseDto.getServiceRequestReference()).matches(SERVICE_REQUEST_REGEX_PATTERN);
+
+        // cancel the service request
+        ServiceRequestCancelDto serviceRequestCancelDto = ServiceRequestCancelDto.cancelDtoWith()
+            .reason("Manual cancellation with invalid auth header")
+            .build();
+
+        Response cancelServiceRequestResponse
+            = serviceRequestTestService.manualCancelServiceRequest(INVALID_USER_TOKEN_PAYMENT, SERVICE_TOKEN,
+            serviceRequestResponseDto.getServiceRequestReference(), serviceRequestCancelDto);
+        assertThat(cancelServiceRequestResponse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN.value());
+    }
+
+    @Test
+    public void cancel_service_request_with_nonexistent_reference_should_return_404() {
+        String ccdCaseNumber = "11116464" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
+
+        ServiceRequestDto serviceRequestDto = ServiceRequestDto.serviceRequestDtoWith()
+            .hmctsOrgId("ABA5")
+            .ccdCaseNumber(ccdCaseNumber)
+            .caseReference("EUROPA-1234")
+            .casePaymentRequest(getCasePaymentRequest())
+            .callBackUrl("http://callback.hmcts.net")
+            .fees(Arrays.asList(ServiceRequestFeeDto.feeDtoWith()
+                .calculatedAmount(BigDecimal.valueOf(263.00))
+                .code("FEE0336")
+                .version("1")
+                .build()))
+            .build();
+
+        // cancel the service request
+        ServiceRequestCancelDto serviceRequestCancelDto = ServiceRequestCancelDto.cancelDtoWith()
+            .reason("Manual cancellation with non-existent reference")
+            .build();
+
+        Response cancelServiceRequestResponse
+            = serviceRequestTestService.manualCancelServiceRequest(USER_TOKEN_PAYMENT, SERVICE_TOKEN,
+            "1985-1234567890", serviceRequestCancelDto);
+        assertThat(cancelServiceRequestResponse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND.value());
+        assertThat(cancelServiceRequestResponse.getBody().asString()).isEqualTo("Service request not found");
+    }
+
+    @Test
+    public void cancel_service_request_having_a_failed_payment() {
+        String ccdCaseNumber = "11116464" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
+        // create a service request
+        ServiceRequestDto serviceRequestDto = ServiceRequestDto.serviceRequestDtoWith()
+            .hmctsOrgId("ABA5")
+            .ccdCaseNumber(ccdCaseNumber)
+            .caseReference("EUROPA-1234")
+            .casePaymentRequest(getCasePaymentRequest())
+            .callBackUrl("http://callback.hmcts.net")
+            .fees(Arrays.asList(ServiceRequestFeeDto.feeDtoWith()
+                .calculatedAmount(BigDecimal.valueOf(263.00))
+                .code("FEE0336")
+                .version("1")
+                .build()))
+            .build();
+
+        Response createServiceRequestResponse
+            = serviceRequestTestService.createServiceRequest(USER_TOKEN_PAYMENT, SERVICE_TOKEN,
+            serviceRequestDto);
+        assertThat(createServiceRequestResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED.value());
+        ServiceRequestResponseDto serviceRequestResponseDto = createServiceRequestResponse.getBody().as(ServiceRequestResponseDto.class);
+        assertThat(serviceRequestResponseDto.getServiceRequestReference()).matches(SERVICE_REQUEST_REGEX_PATTERN);
+
+        // Create a PBA payment
+        UUID randomUUID = UUID.randomUUID();
+        ServiceRequestPaymentDto serviceRequestPaymentDto = ServiceRequestPaymentDto.paymentDtoWith()
+            .accountNumber(testProps.onHoldAccountNumber)
+            .amount(BigDecimal.valueOf(263.00))
+            .organisationName("TestOrg")
+            .currency("GBP")
+            .customerReference("123456")
+            .idempotencyKey(randomUUID.toString())
+            .build();
+
+        Response serviceRequestPbaPaymentResponse = serviceRequestTestService.createPBAPaymentForAServiceRequest(
+            USER_TOKEN_PAYMENT, SERVICE_TOKEN, serviceRequestResponseDto.getServiceRequestReference(),
+            serviceRequestPaymentDto);
+        assertThat(serviceRequestPbaPaymentResponse.getStatusCode()).isEqualTo(PRECONDITION_FAILED.value());
+        assertThat(serviceRequestPbaPaymentResponse.getBody().jsonPath().getString("status")).isEqualTo("failed");
+
+        // cancel the service request
+        ServiceRequestCancelDto serviceRequestCancelDto = ServiceRequestCancelDto.cancelDtoWith()
+            .reason("Test cancellation")
+            .build();
+        Response cancelServiceRequestResponse
+            = serviceRequestTestService.manualCancelServiceRequest(USER_TOKEN_PAYMENT, SERVICE_TOKEN,
+            serviceRequestResponseDto.getServiceRequestReference(), serviceRequestCancelDto);
+        assertThat(cancelServiceRequestResponse.getStatusCode()).isEqualTo(NO_CONTENT.value());
+
+        // Deleting the failed payment of a Cancelled SR return 409
+        Response deletePaymentResponse = paymentTestService.deletePayment(USER_TOKEN_PAYMENT, SERVICE_TOKEN, serviceRequestPbaPaymentResponse.getBody().jsonPath().getString("payment_reference"));
+        assertThat(deletePaymentResponse.getStatusCode()).isEqualTo(CONFLICT.value());
+    }
+
+    @Test
+    public void cancel_service_request_having_a_declined_payment() {
+        String ccdCaseNumber = "11116464" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
+        AtomicReference<String> paymentGroupReference =  new AtomicReference<>();
+
+        PaymentGroupDto paymentGroupDto = PaymentGroupDto.paymentGroupDtoWith()
+            .fees(Arrays.asList(FeeDto.feeDtoWith()
+                .calculatedAmount(new BigDecimal("628.00"))
+                .code("FEE0002")
+                .version("9")
+                .reference("testRef")
+                .volume(1)
+                .ccdCaseNumber(ccdCaseNumber)
+                .build())).build();
+
+        // create a payment group
+        dsl.given().userToken(USER_TOKEN_PAYMENT)
+            .s2sToken(SERVICE_TOKEN)
+            .when().addNewFeeAndPaymentGroup(paymentGroupDto)
+            .then().gotCreated(PaymentGroupDto.class, paymentGroupFeeDto -> {
+                assertThat(paymentGroupFeeDto).isNotNull();
+                assertThat(paymentGroupFeeDto.getPaymentGroupReference()).matches(SERVICE_REQUEST_REGEX_PATTERN);
+                assertThat(paymentGroupFeeDto.getFees().getFirst()).isEqualToComparingOnlyGivenFields(paymentGroupDto.getFees().get(0));
+                paymentGroupReference.set(paymentGroupFeeDto.getPaymentGroupReference());
+            });
+
+        // Make a Telephony payment
+        TelephonyCardPaymentsRequest telephonyPaymentRequest = TelephonyCardPaymentsRequest.telephonyCardPaymentsRequestWith()
+            .amount(new BigDecimal("628"))
+            .ccdCaseNumber(ccdCaseNumber)
+            .currency(CurrencyCode.GBP)
+            .caseType("DIVORCE")
+            .returnURL("https://www.moneyclaims.service.gov.uk")
+            .build();
+        Response telephonyPaymentResponse = dsl.given().userToken(USER_TOKEN_PAYMENT)
+            .s2sToken(SERVICE_TOKEN)
+            .returnUrl("https://www.moneyclaims.service.gov.uk")
+            .when().createTelephonyPayment(telephonyPaymentRequest, paymentGroupReference.get())
+            .then()
+            .getResponse();
+        assertThat(telephonyPaymentResponse.getStatusCode()).isEqualTo(CREATED.value());
+        String paymentReference = telephonyPaymentResponse.getBody().jsonPath().getString("payment_reference");
+        // pci-pal callback
+        TelephonyCallbackDto callbackDto = TelephonyCallbackDto.telephonyCallbackWith()
+            .orderReference(paymentReference)
+            .orderAmount("628")
+            .transactionResult("DECLINE")
+            .build();
+        dsl.given().s2sToken(SERVICE_TOKEN)
+            .when().telephonyCallback(callbackDto)
+            .then().noContent();
+
+        // cancel the service request
+        ServiceRequestCancelDto serviceRequestCancelDto = ServiceRequestCancelDto.cancelDtoWith()
+            .reason("Test cancellation")
+            .build();
+        Response cancelServiceRequestResponse
+            = serviceRequestTestService.manualCancelServiceRequest(USER_TOKEN_PAYMENT, SERVICE_TOKEN,
+            paymentGroupReference.get(), serviceRequestCancelDto);
+        assertThat(cancelServiceRequestResponse.getStatusCode()).isEqualTo(NO_CONTENT.value());
+
+        // Deleting the failed payment of a Cancelled SR return 409
+        Response deletePaymentResponse = paymentTestService.deletePayment(USER_TOKEN_PAYMENT, SERVICE_TOKEN, paymentReference);
+        assertThat(deletePaymentResponse.getStatusCode()).isEqualTo(CONFLICT.value());
+    }
+
+    @Test
     public void auto_cancel_service_request() {
         String ccdCaseNumber = "11116464" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
 
@@ -246,6 +476,37 @@ public class ServiceRequestCancellationFunctionalTest {
             .body("payment_groups[0].fees[0].issue_refund_add_refund_add_remission", equalTo(false))
             .body("payment_groups[0].fees[0].over_payment", equalTo(0))
             .body("payment_groups[0].fees[0].add_remission", equalTo(false));
+    }
+
+    @Test
+    public void auto_cancel_service_request_with_invalid_service_token_should_return_403() {
+        String ccdCaseNumber = "11116464" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
+
+        ServiceRequestDto serviceRequestDto = ServiceRequestDto.serviceRequestDtoWith()
+            .hmctsOrgId("ABA5")
+            .ccdCaseNumber(ccdCaseNumber)
+            .caseReference("EUROPA-1234")
+            .casePaymentRequest(getCasePaymentRequest())
+            .callBackUrl("http://callback.hmcts.net")
+            .fees(Arrays.asList(ServiceRequestFeeDto.feeDtoWith()
+                .calculatedAmount(BigDecimal.valueOf(263.00))
+                .code("FEE0336")
+                .version("1")
+                .build()))
+            .build();
+
+        Response createServiceRequestResponse
+            = serviceRequestTestService.createServiceRequest(USER_TOKEN_PAYMENT, SERVICE_TOKEN,
+            serviceRequestDto);
+        assertThat(createServiceRequestResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED.value());
+        ServiceRequestResponseDto serviceRequestResponseDto = createServiceRequestResponse.getBody().as(ServiceRequestResponseDto.class);
+        assertThat(serviceRequestResponseDto.getServiceRequestReference()).matches(SERVICE_REQUEST_REGEX_PATTERN);
+
+        // Auto cancel the service request
+        Response cancelServiceRequestResponse
+            = serviceRequestTestService.autoCancelServiceRequest(SERVICE_TOKEN+"invalid",
+            serviceRequestResponseDto.getServiceRequestReference());
+        assertThat(cancelServiceRequestResponse.getStatusCode()).isEqualTo(FORBIDDEN.value());
     }
 
     @Test
