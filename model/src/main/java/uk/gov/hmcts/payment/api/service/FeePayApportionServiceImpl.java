@@ -28,8 +28,6 @@ public class FeePayApportionServiceImpl implements FeePayApportionService {
 
     private final PaymentFeeRepository paymentFeeRepository;
 
-    private boolean isSurplus = false;
-
     public FeePayApportionServiceImpl(PaymentFeeLinkRepository paymentFeeLinkRepository,
                                       PaymentStatusRepository paymentStatusRepository,
                                       FeePayApportionRepository feePayApportionRepository,
@@ -48,23 +46,12 @@ public class FeePayApportionServiceImpl implements FeePayApportionService {
                 apportions.get().stream()
                     .forEach(feePayApportion -> {
                         PaymentFee fee = paymentFeeRepository.findById(feePayApportion.getFeeId()).get();
-                        if (feePayApportion.getCallSurplusAmount() == null) {
-                            feePayApportion.setCallSurplusAmount(BigDecimal.valueOf(0));
-                        }
-                        BigDecimal amountDue = fee.getAmountDue().subtract(feePayApportion.getApportionAmount().add(feePayApportion.getCallSurplusAmount()));
-                        LOG.info("Calculated fee id " + fee.getId() + " as  amountDue " + amountDue );
+                        BigDecimal apportionAmount = feePayApportion.getApportionAmount() != null
+                            ? feePayApportion.getApportionAmount() : BigDecimal.valueOf(0);
+                        BigDecimal currentAmountDue = fee.getAmountDue() != null ? fee.getAmountDue() : BigDecimal.valueOf(0);
+                        BigDecimal amountDue = currentAmountDue.subtract(apportionAmount);
+                        LOG.info("Calculated fee id " + fee.getId() + " as  amountDue " + amountDue);
                         fee.setAmountDue(amountDue);
-
-                        if (payment.getPaymentChannel() != null && payment.getPaymentChannel().getName() != null &&
-                            (payment.getPaymentChannel().getName().equalsIgnoreCase("telephony") ||
-                                payment.getPaymentChannel().getName().equalsIgnoreCase("online"))) {
-                            if (fee.getAmountDue() != null && fee.getAmountDue().compareTo(BigDecimal.valueOf(0)) < 0) {
-                                BigDecimal callSurplusAmount = feePayApportion.getCallSurplusAmount().subtract(fee.getAmountDue());
-                                LOG.info("Calculated  feePayApportion id " + feePayApportion.getId() + " callSurplusAmount " + callSurplusAmount);
-                                feePayApportion.setCallSurplusAmount(callSurplusAmount);
-                                feePayApportionRepository.save(feePayApportion);
-                            }
-                        }
 
                         paymentFeeRepository.save(fee);
                         LOG.info("Updated FeeId " + fee.getId() + " as PaymentId " + payment.getId() + " Status Changed to " + payment.getPaymentStatus().getName());
@@ -115,9 +102,6 @@ public class FeePayApportionServiceImpl implements FeePayApportionService {
     public FeePayApportionCCDCase processFeePayApportion(FeePayApportionCCDCase feePayApportionCCDCase) {
 
         try {
-            BigDecimal callSurplusAmount = BigDecimal.valueOf(0);
-            BigDecimal remainingPaymentAmount;
-
             List<Payment> paymentsToBeApportioned = getPaymentsToBeApportioned(feePayApportionCCDCase.getPayments());
             List<PaymentFee> feesToBeApportioned = getFeesToBeApportioned(feePayApportionCCDCase.getFees());
 
@@ -125,22 +109,23 @@ public class FeePayApportionServiceImpl implements FeePayApportionService {
                 List<FeePayApportion> feePayApportions = new ArrayList<>();
 
                 for (Payment payment : paymentsToBeApportioned) {
-                    remainingPaymentAmount = payment.getAmount();
+                    int apportionmentsBeforePayment = feePayApportions.size();
+                    BigDecimal remainingPaymentAmount = payment.getAmount();
 
                     remainingPaymentAmount = getRemainingPaymentAmount(feesToBeApportioned, payment, remainingPaymentAmount, feePayApportions);
 
                     if (remainingPaymentAmount.compareTo(BigDecimal.valueOf(0)) > 0) {
-                        callSurplusAmount = remainingPaymentAmount;
-                        isSurplus = true;
-                    } else {
-                        isSurplus = false;
+                        if (feePayApportions.size() > apportionmentsBeforePayment) {
+                            FeePayApportion lastPaymentApportion = feePayApportions.get(feePayApportions.size() - 1);
+                            lastPaymentApportion.setCallSurplusAmount(remainingPaymentAmount);
+                        } else {
+                            PaymentFee surplusFee = feesToBeApportioned.get(feesToBeApportioned.size() - 1);
+                            feePayApportions.add(applySurplusFeePayApportion(surplusFee, payment, remainingPaymentAmount));
+                        }
                     }
                 }
                 // End Payment Loop
-                if (feePayApportions != null && !feePayApportions.isEmpty()) {
-                    if (isSurplus) {
-                        findSurplusFee(feePayApportions, callSurplusAmount);
-                    }
+                if (!feePayApportions.isEmpty()) {
                     feePayApportionCCDCase.getFeePayGroups()
                             .forEach(paymentFeeLink -> paymentFeeLink.setApportions(feePayApportions));
                 }
@@ -231,8 +216,19 @@ public class FeePayApportionServiceImpl implements FeePayApportionService {
             .collect(Collectors.toList());
     }
 
-    private void findSurplusFee(List<FeePayApportion> feePayApportions, BigDecimal callSurplusAmount) {
-        FeePayApportion lastFeePayApportion = (FeePayApportion) feePayApportions.toArray()[feePayApportions.size() - 1];
-        lastFeePayApportion.setCallSurplusAmount(callSurplusAmount);
+    private FeePayApportion applySurplusFeePayApportion(PaymentFee fee, Payment payment, BigDecimal callSurplusAmount) {
+        return FeePayApportion.feePayApportionWith()
+            .feeId(fee.getId())
+            .paymentId(payment.getId())
+            .paymentLink(payment.getPaymentLink())
+            .feeAmount(fee.getNetAmount())
+            .paymentAmount(payment.getAmount())
+            .apportionAmount(BigDecimal.valueOf(0))
+            .callSurplusAmount(callSurplusAmount)
+            .ccdCaseNumber(payment.getPaymentLink().getCcdCaseNumber())
+            .createdBy("SYSTEM")
+            .apportionType(ApportionType.AUTO.getName())
+            .dateCreated(payment.getDateCreated())
+            .build();
     }
 }
