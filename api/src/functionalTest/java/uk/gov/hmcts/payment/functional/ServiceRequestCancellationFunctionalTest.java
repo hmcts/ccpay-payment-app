@@ -7,6 +7,7 @@ import org.apache.commons.lang3.RandomUtils;
 import org.joda.time.DateTime;
 import org.junit.After;
 import org.junit.AfterClass;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -289,6 +290,9 @@ public class ServiceRequestCancellationFunctionalTest {
 
     @Test
     public void cancel_service_request_having_a_failed_payment() {
+        // Remove this PR envt assertion after real time pba payments goes live
+        Assume.assumeTrue(!testProps.baseTestUrl.contains("payment-api-pr-"));
+
         String ccdCaseNumber = "11116464" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
         // create a service request
         ServiceRequestDto serviceRequestDto = ServiceRequestDto.serviceRequestDtoWith()
