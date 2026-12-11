@@ -36,7 +36,7 @@ import uk.gov.hmcts.payment.api.dto.liberata.PaymentByAccountRequest;
 import uk.gov.hmcts.payment.api.dto.liberata.PaymentRequest;
 import uk.gov.hmcts.payment.api.dto.liberata.identity.TokenResponse;
 import uk.gov.hmcts.payment.api.service.LiberataRealTimeAPI;
-import uk.gov.hmcts.payment.api.service.LiberataRTIdentity;
+import uk.gov.hmcts.payment.api.service.LiberataTokenHandler;
 
 @RunWith(MockitoJUnitRunner.class)
 public class PBAStatusErrorMapperTest {
@@ -50,7 +50,7 @@ public class PBAStatusErrorMapperTest {
     private uk.gov.hmcts.payment.api.mapper.liberata.identity.AccessTokenDtoToTokenResponseMapper accessTokenDtoToTokenResponseMapper;
 
     @Mock
-    private LiberataRTIdentity liberataRTIdentity;
+    private LiberataTokenHandler liberataTokenHandler;
 
     @Mock
     private uk.gov.hmcts.payment.api.mapper.liberata.account.LiberataAccountMapper liberataAccountMapper;
@@ -257,7 +257,7 @@ public class PBAStatusErrorMapperTest {
 
         // prepare token and stub getValidToken
         TokenResponse token = new TokenResponse("plain-text-token", 1000000L, System.currentTimeMillis());
-        when(liberataRTIdentity.getValidToken()).thenReturn(token);
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         // prepare expected PaymentAccountResponse
         PaymentAccountResponse expected = PaymentAccountResponse.paymentDtoWith()
@@ -288,7 +288,7 @@ public class PBAStatusErrorMapperTest {
             .build();
 
         TokenResponse token = new TokenResponse("plain-text-token", 1000000L, System.currentTimeMillis());
-        when(liberataRTIdentity.getValidToken()).thenReturn(token);
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         PaymentAccountResponse errorResp = PaymentAccountResponse.paymentDtoWith()
             .status("error")
@@ -323,7 +323,7 @@ public class PBAStatusErrorMapperTest {
             .build();
 
         TokenResponse token = new TokenResponse("plain-text-token", 1000000L, System.currentTimeMillis());
-        when(liberataRTIdentity.getValidToken()).thenReturn(token);
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         HttpClientErrorException httpEx = mock(HttpClientErrorException.class);
         when(httpEx.getResponseBodyAs(PaymentAccountResponse.class)).thenThrow(new RuntimeException("parse fail"));

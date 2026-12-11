@@ -22,7 +22,7 @@ import uk.gov.hmcts.payment.api.mapper.liberata.identity.AccessTokenDtoToTokenRe
 import uk.gov.hmcts.payment.api.v1.model.exceptions.LiberataIdentityException;
 
 @Service
-public class LiberataRTIdentity {
+public class LiberataTokenHandler {
 
     private TokenResponse cachedToken;
     private static final Logger LOG = LoggerFactory.getLogger(LiberataRealTimeAPI.class);

@@ -42,7 +42,7 @@ import static org.mockito.Mockito.when;
  */
 @RunWith(SpringRunner.class)
 @TestPropertySource("classpath:application-test.properties")
-public class LiberataRTIdentityTest {
+public class LiberataTokenHandlerTest {
 
     @Mock
     private RestTemplate liberataRestTemplate;
@@ -52,7 +52,7 @@ public class LiberataRTIdentityTest {
 
 
     @InjectMocks
-    private LiberataRTIdentity liberataRTIdentity;
+    private LiberataTokenHandler liberataTokenHandler;
 
     private LiberataIdentityResponse liberataIdentityResponse;
     private String baseUrl;
@@ -62,12 +62,12 @@ public class LiberataRTIdentityTest {
         @SuppressWarnings("resource")
         AutoCloseable closeable = MockitoAnnotations.openMocks(this);
         baseUrl = "http://localhost/test/pba-api-v2-uat";
-        ReflectionTestUtils.setField(liberataRTIdentity, "baseUrl", baseUrl);
-        ReflectionTestUtils.setField(liberataRTIdentity, "liberataUsername", "test@example.com");
-        ReflectionTestUtils.setField(liberataRTIdentity, "liberataPassword", "password123");
+        ReflectionTestUtils.setField(liberataTokenHandler, "baseUrl", baseUrl);
+        ReflectionTestUtils.setField(liberataTokenHandler, "liberataUsername", "test@example.com");
+        ReflectionTestUtils.setField(liberataTokenHandler, "liberataPassword", "password123");
 
         // Ensure cached token is cleared between tests
-        ReflectionTestUtils.setField(liberataRTIdentity, "cachedToken", null);
+        ReflectionTestUtils.setField(liberataTokenHandler, "cachedToken", null);
 
         // Prepare a LiberataIdentityResponse with token details
         String expiresAt = Instant.now().plusSeconds(1000).toString();
@@ -89,7 +89,7 @@ public class LiberataRTIdentityTest {
             .thenReturn(tokenResponse);
 
         // Act
-        TokenResponse result = liberataRTIdentity.getValidToken();
+        TokenResponse result = liberataTokenHandler.getValidToken();
 
         // Assert
         assertEquals("plain-text-token", result.getAccessToken());
@@ -105,7 +105,7 @@ public class LiberataRTIdentityTest {
 
         // Act & Assert
         try {
-            liberataRTIdentity.getValidToken();
+            liberataTokenHandler.getValidToken();
             fail("Expected LiberataIdentityException");
         } catch (LiberataIdentityException e) {
             assertTrue(e.getMessage().contains("rest failure"));
@@ -128,7 +128,7 @@ public class LiberataRTIdentityTest {
 
         // Act & Assert
         try {
-            liberataRTIdentity.getValidToken();
+            liberataTokenHandler.getValidToken();
             fail("Expected LiberataIdentityException");
         } catch (LiberataIdentityException e) {
             assertTrue(e.getMessage().contains("mapper failure"));
@@ -142,10 +142,10 @@ public class LiberataRTIdentityTest {
     public void getValidTokenShouldReturnCachedTokenWhenNotExpired() {
         // Arrange
         TokenResponse cached = new TokenResponse("cached-token", 100000L, System.currentTimeMillis());
-        ReflectionTestUtils.setField(liberataRTIdentity, "cachedToken", cached);
+        ReflectionTestUtils.setField(liberataTokenHandler, "cachedToken", cached);
 
         // Act
-        TokenResponse result = liberataRTIdentity.getValidToken();
+        TokenResponse result = liberataTokenHandler.getValidToken();
 
         // Assert
         assertEquals("cached-token", result.getAccessToken());
@@ -158,7 +158,7 @@ public class LiberataRTIdentityTest {
         // Arrange
         // Prepare a cached token that is expired: createdAt 5 seconds ago, expiresIn 1 second -> expired now
         TokenResponse expired = new TokenResponse("expired-token", 1000L, System.currentTimeMillis() - 5000L);
-        ReflectionTestUtils.setField(liberataRTIdentity, "cachedToken", expired);
+        ReflectionTestUtils.setField(liberataTokenHandler, "cachedToken", expired);
 
         ResponseEntity<LiberataIdentityResponse> responseEntity = ResponseEntity.ok(liberataIdentityResponse);
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
@@ -169,7 +169,7 @@ public class LiberataRTIdentityTest {
             .thenReturn(tokenResponse);
 
         // Act
-        TokenResponse result = liberataRTIdentity.getValidToken();
+        TokenResponse result = liberataTokenHandler.getValidToken();
 
         // Assert
         assertEquals("refreshed-token", result.getAccessToken());
@@ -181,10 +181,10 @@ public class LiberataRTIdentityTest {
     public void getValidTokenShouldUseCacheWhenTokenIsNotExpired() {
         // Arrange
         TokenResponse cachedToken = new TokenResponse("cached-token-2", 60000L, System.currentTimeMillis());
-        ReflectionTestUtils.setField(liberataRTIdentity, "cachedToken", cachedToken);
+        ReflectionTestUtils.setField(liberataTokenHandler, "cachedToken", cachedToken);
 
         // Act
-        TokenResponse result = liberataRTIdentity.getValidToken();
+        TokenResponse result = liberataTokenHandler.getValidToken();
 
         // Assert
         assertEquals("cached-token-2", result.getAccessToken());
@@ -194,7 +194,7 @@ public class LiberataRTIdentityTest {
     @Test
     public void getValidTokenShouldCallFetchNewTokenWhenCacheIsNull() {
         // Arrange
-        ReflectionTestUtils.setField(liberataRTIdentity, "cachedToken", null);
+        ReflectionTestUtils.setField(liberataTokenHandler, "cachedToken", null);
 
         ResponseEntity<LiberataIdentityResponse> responseEntity = ResponseEntity.ok(liberataIdentityResponse);
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
@@ -205,7 +205,7 @@ public class LiberataRTIdentityTest {
             .thenReturn(tokenResponse);
 
         // Act
-        TokenResponse result = liberataRTIdentity.getValidToken();
+        TokenResponse result = liberataTokenHandler.getValidToken();
 
         // Assert
         assertNotNull(result);
@@ -227,7 +227,7 @@ public class LiberataRTIdentityTest {
             .thenReturn(tokenResponse);
 
         // Act
-        TokenResponse result = liberataRTIdentity.refreshToken();
+        TokenResponse result = liberataTokenHandler.refreshToken();
 
         // Assert
         assertEquals("plain-text-token", result.getAccessToken());
@@ -243,7 +243,7 @@ public class LiberataRTIdentityTest {
 
         // Act & Assert
         try {
-            liberataRTIdentity.refreshToken();
+            liberataTokenHandler.refreshToken();
             fail("Expected LiberataIdentityException");
         } catch (LiberataIdentityException e) {
             assertTrue(e.getMessage().contains("rest failure"));
@@ -266,7 +266,7 @@ public class LiberataRTIdentityTest {
 
         // Act & Assert
         try {
-            liberataRTIdentity.refreshToken();
+            liberataTokenHandler.refreshToken();
             fail("Expected LiberataIdentityException");
         } catch (LiberataIdentityException e) {
             assertTrue(e.getMessage().contains("mapper failure"));
@@ -280,7 +280,7 @@ public class LiberataRTIdentityTest {
     public void refreshTokenShouldAlwaysFetchNewTokenIgnoringCache() {
         // Arrange
         TokenResponse cachedToken = new TokenResponse("cached-token", 100000L, System.currentTimeMillis());
-        ReflectionTestUtils.setField(liberataRTIdentity, "cachedToken", cachedToken);
+        ReflectionTestUtils.setField(liberataTokenHandler, "cachedToken", cachedToken);
 
         ResponseEntity<LiberataIdentityResponse> responseEntity = ResponseEntity.ok(liberataIdentityResponse);
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
@@ -291,7 +291,7 @@ public class LiberataRTIdentityTest {
             .thenReturn(newTokenResponse);
 
         // Act
-        TokenResponse result = liberataRTIdentity.refreshToken();
+        TokenResponse result = liberataTokenHandler.refreshToken();
 
         // Assert
         assertEquals("new-refreshed-token", result.getAccessToken());
@@ -303,7 +303,7 @@ public class LiberataRTIdentityTest {
     public void refreshTokenShouldUpdateCachedToken() {
         // Arrange
         TokenResponse initialToken = new TokenResponse("initial-token", 100000L, System.currentTimeMillis());
-        ReflectionTestUtils.setField(liberataRTIdentity, "cachedToken", initialToken);
+        ReflectionTestUtils.setField(liberataTokenHandler, "cachedToken", initialToken);
 
         ResponseEntity<LiberataIdentityResponse> responseEntity = ResponseEntity.ok(liberataIdentityResponse);
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
@@ -314,13 +314,13 @@ public class LiberataRTIdentityTest {
             .thenReturn(newTokenResponse);
 
         // Act
-        TokenResponse result = liberataRTIdentity.refreshToken();
+        TokenResponse result = liberataTokenHandler.refreshToken();
 
         // Assert
         assertEquals("updated-token", result.getAccessToken());
 
         // Verify that the cached token was updated
-        TokenResponse cachedTokenAfter = (TokenResponse) ReflectionTestUtils.getField(liberataRTIdentity, "cachedToken");
+        TokenResponse cachedTokenAfter = (TokenResponse) ReflectionTestUtils.getField(liberataTokenHandler, "cachedToken");
         assertNotNull(cachedTokenAfter);
         assertEquals("updated-token", cachedTokenAfter.getAccessToken());
     }
@@ -338,7 +338,7 @@ public class LiberataRTIdentityTest {
             .thenReturn(tokenResponse);
 
         // Act
-        TokenResponse result = liberataRTIdentity.refreshToken();
+        TokenResponse result = liberataTokenHandler.refreshToken();
 
         // Assert
         assertEquals(expiryInMillis, result.getExpiresIn());
@@ -351,7 +351,7 @@ public class LiberataRTIdentityTest {
     public void getValidTokenShouldCallRefreshWhenCachedTokenExpires() {
         // Arrange - Set an expired token
         TokenResponse expiredToken = new TokenResponse("old-token", 1000L, System.currentTimeMillis() - 5000L);
-        ReflectionTestUtils.setField(liberataRTIdentity, "cachedToken", expiredToken);
+        ReflectionTestUtils.setField(liberataTokenHandler, "cachedToken", expiredToken);
 
         ResponseEntity<LiberataIdentityResponse> responseEntity = ResponseEntity.ok(liberataIdentityResponse);
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
@@ -362,7 +362,7 @@ public class LiberataRTIdentityTest {
             .thenReturn(newTokenResponse);
 
         // Act
-        TokenResponse result = liberataRTIdentity.getValidToken();
+        TokenResponse result = liberataTokenHandler.getValidToken();
 
         // Assert
         assertEquals("new-token", result.getAccessToken());
@@ -381,14 +381,14 @@ public class LiberataRTIdentityTest {
             .thenReturn(tokenResponse);
 
         // Act - First call should fetch from API
-        TokenResponse result1 = liberataRTIdentity.getValidToken();
+        TokenResponse result1 = liberataTokenHandler.getValidToken();
 
         // Reset mock to verify it's not called again
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
             .thenThrow(new RuntimeException("Should not be called"));
 
         // Second call should use cache
-        TokenResponse result2 = liberataRTIdentity.getValidToken();
+        TokenResponse result2 = liberataTokenHandler.getValidToken();
 
         // Assert
         assertEquals("token-value", result1.getAccessToken());
@@ -407,7 +407,7 @@ public class LiberataRTIdentityTest {
             .thenReturn(tokenResponse);
 
         // Act
-        liberataRTIdentity.getValidToken();
+        liberataTokenHandler.getValidToken();
 
         // Assert - Verify the HTTP headers are set correctly by checking the entity passed
         verify(liberataRestTemplate).postForEntity(
@@ -429,7 +429,7 @@ public class LiberataRTIdentityTest {
             .thenReturn(tokenResponse);
 
         // Act
-        liberataRTIdentity.refreshToken();
+        liberataTokenHandler.refreshToken();
 
         // Assert - Verify the token endpoint is called with the correct URL
         verify(liberataRestTemplate).postForEntity(
@@ -448,7 +448,7 @@ public class LiberataRTIdentityTest {
         // Act & Assert
         LiberataIdentityException exception = assertThrows(
             LiberataIdentityException.class,
-            () -> liberataRTIdentity.getValidToken()
+            () -> liberataTokenHandler.getValidToken()
         );
 
         assertTrue(exception.getMessage().contains("Error fetching token from Liberata"));
@@ -464,7 +464,7 @@ public class LiberataRTIdentityTest {
         // Act & Assert
         LiberataIdentityException exception = assertThrows(
             LiberataIdentityException.class,
-            () -> liberataRTIdentity.refreshToken()
+            () -> liberataTokenHandler.refreshToken()
         );
 
         assertTrue(exception.getMessage().contains("Error fetching token from Liberata"));
@@ -477,10 +477,10 @@ public class LiberataRTIdentityTest {
         long createdAt = System.currentTimeMillis();
         long expiresIn = 3600000L;
         TokenResponse cachedToken = new TokenResponse("cached-access-token", expiresIn, createdAt);
-        ReflectionTestUtils.setField(liberataRTIdentity, "cachedToken", cachedToken);
+        ReflectionTestUtils.setField(liberataTokenHandler, "cachedToken", cachedToken);
 
         // Act
-        TokenResponse result = liberataRTIdentity.getValidToken();
+        TokenResponse result = liberataTokenHandler.getValidToken();
 
         // Assert
         assertEquals("cached-access-token", result.getAccessToken());
@@ -502,7 +502,7 @@ public class LiberataRTIdentityTest {
             .thenReturn(newToken);
 
         // Act
-        TokenResponse result = liberataRTIdentity.refreshToken();
+        TokenResponse result = liberataTokenHandler.refreshToken();
 
         // Assert
         assertEquals("new-access-token", result.getAccessToken());

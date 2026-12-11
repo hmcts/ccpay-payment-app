@@ -57,7 +57,7 @@ public class LiberataRealTimeAPITest {
     private LiberataAccountMapper liberataAccountMapper;
 
     @Mock
-    private LiberataRTIdentity liberataRTIdentity;
+    private LiberataTokenHandler liberataTokenHandler;
 
     @InjectMocks
     private LiberataRealTimeAPI liberataIdentity;
@@ -75,8 +75,8 @@ public class LiberataRealTimeAPITest {
 
         // Setup default mock behavior for LiberataRTIdentity
         TokenResponse defaultToken = new TokenResponse("access-token", 1000000L, System.currentTimeMillis());
-        when(liberataRTIdentity.getValidToken()).thenReturn(defaultToken);
-        when(liberataRTIdentity.refreshToken()).thenReturn(defaultToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(defaultToken);
+        when(liberataTokenHandler.refreshToken()).thenReturn(defaultToken);
     }
 
     @Test
@@ -93,7 +93,7 @@ public class LiberataRealTimeAPITest {
 
         // Setup mock for getValidToken
         TokenResponse token = new TokenResponse("access-token", 1000000L, System.currentTimeMillis());
-        when(liberataRTIdentity.getValidToken()).thenReturn(token);
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         when(liberataRestTemplate.exchange(
             eq("http://localhost/test/pba-api-v2-uat/api/account/PBA1234567"),
@@ -117,7 +117,7 @@ public class LiberataRealTimeAPITest {
 
         // Setup mock for getValidToken
         TokenResponse token = new TokenResponse("access-token", 1000000L, System.currentTimeMillis());
-        when(liberataRTIdentity.getValidToken()).thenReturn(token);
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         when(liberataRestTemplate.exchange(
             anyString(),
@@ -137,7 +137,7 @@ public class LiberataRealTimeAPITest {
     public void shouldThrowLiberataIdentityExceptionWhenAccountDetailsRestTemplateFails() {
         // Setup mock for getValidToken
         TokenResponse token = new TokenResponse("access-token", 1000000L, System.currentTimeMillis());
-        when(liberataRTIdentity.getValidToken()).thenReturn(token);
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         when(liberataRestTemplate.exchange(
             anyString(),
@@ -162,7 +162,7 @@ public class LiberataRealTimeAPITest {
 
         // Setup mock for getValidToken
         TokenResponse token = new TokenResponse("access-token", 1000000L, System.currentTimeMillis());
-        when(liberataRTIdentity.getValidToken()).thenReturn(token);
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         when(liberataRestTemplate.exchange(
             anyString(),
@@ -188,7 +188,7 @@ public class LiberataRealTimeAPITest {
     public void shouldPropagateNotFoundWhenAccountDoesNotExist() {
         // Setup mock for getValidToken
         TokenResponse token = new TokenResponse("access-token", 1000000L, System.currentTimeMillis());
-        when(liberataRTIdentity.getValidToken()).thenReturn(token);
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         when(liberataRestTemplate.exchange(
             anyString(),
@@ -214,8 +214,8 @@ public class LiberataRealTimeAPITest {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         // Setup mock for getValidToken and refreshToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(new TokenResponse("initial-token", 1000000L, System.currentTimeMillis()));
-        when(liberataRTIdentity.refreshToken()).thenReturn(refreshedToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(new TokenResponse("initial-token", 1000000L, System.currentTimeMillis()));
+        when(liberataTokenHandler.refreshToken()).thenReturn(refreshedToken);
 
         when(liberataRestTemplate.exchange(
             anyString(),
@@ -237,8 +237,8 @@ public class LiberataRealTimeAPITest {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         // Setup mock for getValidToken and refreshToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(refreshedToken);
-        when(liberataRTIdentity.refreshToken()).thenReturn(refreshedToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(refreshedToken);
+        when(liberataTokenHandler.refreshToken()).thenReturn(refreshedToken);
 
         when(liberataRestTemplate.exchange(
             anyString(),
@@ -262,8 +262,8 @@ public class LiberataRealTimeAPITest {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         // Setup mock for getValidToken and refreshToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(new TokenResponse("initial-token", 1000000L, System.currentTimeMillis()));
-        when(liberataRTIdentity.refreshToken()).thenReturn(refreshedToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(new TokenResponse("initial-token", 1000000L, System.currentTimeMillis()));
+        when(liberataTokenHandler.refreshToken()).thenReturn(refreshedToken);
 
         when(liberataRestTemplate.exchange(
             anyString(),
@@ -286,7 +286,7 @@ public class LiberataRealTimeAPITest {
     public void shouldPropagateResourceAccessExceptionWhenAccountRequestTimesOut() {
         // Setup mock for getValidToken
         TokenResponse token = new TokenResponse("access-token", 1000000L, System.currentTimeMillis());
-        when(liberataRTIdentity.getValidToken()).thenReturn(token);
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         when(liberataRestTemplate.exchange(
             anyString(),
@@ -310,8 +310,8 @@ public class LiberataRealTimeAPITest {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         // Setup mock for getValidToken and refreshToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(new TokenResponse("initial-token", 1000000L, System.currentTimeMillis()));
-        when(liberataRTIdentity.refreshToken()).thenReturn(refreshedToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(new TokenResponse("initial-token", 1000000L, System.currentTimeMillis()));
+        when(liberataTokenHandler.refreshToken()).thenReturn(refreshedToken);
 
         when(liberataRestTemplate.exchange(
             anyString(),
@@ -335,8 +335,8 @@ public class LiberataRealTimeAPITest {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         // Setup mock for getValidToken and refreshToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(new TokenResponse("initial-token", 1000000L, System.currentTimeMillis()));
-        when(liberataRTIdentity.refreshToken()).thenReturn(refreshedToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(new TokenResponse("initial-token", 1000000L, System.currentTimeMillis()));
+        when(liberataTokenHandler.refreshToken()).thenReturn(refreshedToken);
 
         when(liberataRestTemplate.exchange(
             anyString(),
@@ -390,7 +390,7 @@ public class LiberataRealTimeAPITest {
 
         TokenResponse validToken = new TokenResponse("valid-token", 1000000L, System.currentTimeMillis());
         // Setup mock for getValidToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(validToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(validToken);
 
         ResponseEntity<PaymentAccountResponse> paymentResponseEntity = ResponseEntity.ok(expectedResponse);
         when(liberataRestTemplate.postForEntity(
@@ -423,7 +423,7 @@ public class LiberataRealTimeAPITest {
 
         TokenResponse validToken = new TokenResponse("valid-token", 1000000L, System.currentTimeMillis());
         // Setup mock for getValidToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(validToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(validToken);
 
         ResponseEntity<PaymentAccountResponse> paymentResponseEntity = ResponseEntity.ok(expectedResponse);
         when(liberataRestTemplate.postForEntity(
@@ -453,8 +453,8 @@ public class LiberataRealTimeAPITest {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         // Setup mock for getValidToken and refreshToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(initialToken);
-        when(liberataRTIdentity.refreshToken()).thenReturn(refreshedToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(initialToken);
+        when(liberataTokenHandler.refreshToken()).thenReturn(refreshedToken);
 
         // First call returns 401, second call succeeds
         when(liberataRestTemplate.postForEntity(
@@ -485,8 +485,8 @@ public class LiberataRealTimeAPITest {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         // Setup mock for getValidToken and refreshToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(initialToken);
-        when(liberataRTIdentity.refreshToken()).thenReturn(refreshedToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(initialToken);
+        when(liberataTokenHandler.refreshToken()).thenReturn(refreshedToken);
 
         // First call returns 401, second call also returns 401 (should not retry after this)
         when(liberataRestTemplate.postForEntity(
@@ -520,7 +520,7 @@ public class LiberataRealTimeAPITest {
 
         TokenResponse validToken = new TokenResponse("valid-token", 1000000L, System.currentTimeMillis());
         // Setup mock for getValidToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(validToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(validToken);
 
         // Return a 400 Bad Request error
         HttpClientErrorException badRequestException = HttpClientErrorException.create(
@@ -560,7 +560,7 @@ public class LiberataRealTimeAPITest {
 
         TokenResponse validToken = new TokenResponse("valid-token", 1000000L, System.currentTimeMillis());
         // Setup mock for getValidToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(validToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(validToken);
 
         when(liberataRestTemplate.postForEntity(
             eq("http://localhost/test/pba-api-v2-uat/api/payment"),
@@ -589,7 +589,7 @@ public class LiberataRealTimeAPITest {
 
         TokenResponse validToken = new TokenResponse("valid-token", 1000000L, System.currentTimeMillis());
         // Setup mock for getValidToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(validToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(validToken);
 
         ResponseEntity<PaymentAccountResponse> paymentResponseEntity = ResponseEntity.ok(expectedResponse);
         when(liberataRestTemplate.postForEntity(
@@ -622,8 +622,8 @@ public class LiberataRealTimeAPITest {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         // Setup mock for getValidToken and refreshToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(initialToken);
-        when(liberataRTIdentity.refreshToken()).thenReturn(refreshedToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(initialToken);
+        when(liberataTokenHandler.refreshToken()).thenReturn(refreshedToken);
 
         // Both calls return 401 to test that we don't recurse more than once
         when(liberataRestTemplate.postForEntity(
@@ -655,7 +655,7 @@ public class LiberataRealTimeAPITest {
 
         TokenResponse validToken = new TokenResponse("valid-token", 1000000L, System.currentTimeMillis());
         // Setup mock for getValidToken
-        when(liberataRTIdentity.getValidToken()).thenReturn(validToken);
+        when(liberataTokenHandler.getValidToken()).thenReturn(validToken);
 
         PaymentAccountResponse errorResponse = PaymentAccountResponse.paymentDtoWith()
             .status("403")

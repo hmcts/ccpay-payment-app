@@ -36,7 +36,7 @@ public class LiberataRealTimeAPI {
     private AccessTokenDtoToTokenResponseMapper accessTokenDtoToTokenResponseMapper;
 
     @Autowired()
-    private LiberataRTIdentity liberataRTIdentity;
+    private LiberataTokenHandler liberataTokenHandler;
 
     @Autowired
     private LiberataAccountMapper liberataAccountMapper;
@@ -46,7 +46,7 @@ public class LiberataRealTimeAPI {
 
     public AccountDto getAccountDetails(String pbaCode) {
         try {
-            val accessToken = liberataRTIdentity.getValidToken().getAccessToken();
+            val accessToken = liberataTokenHandler.getValidToken().getAccessToken();
             return fetchAccountDetails(accessToken, pbaCode);
         } catch (HttpClientErrorException exception) {
             return handleAccountClientError(exception, pbaCode);
@@ -71,7 +71,7 @@ public class LiberataRealTimeAPI {
 
     private AccountDto retryWithRefreshedToken(String pbaCode) {
         LOG.warn("Unauthorized fetching account details from Liberata for PBA code {}. Refreshing token and retrying once.", pbaCode);
-        TokenResponse refreshedToken =liberataRTIdentity.refreshToken();
+        TokenResponse refreshedToken = liberataTokenHandler.refreshToken();
         try {
             return fetchAccountDetails(refreshedToken.getAccessToken(), pbaCode);
         } catch (HttpClientErrorException exception) {
@@ -148,9 +148,9 @@ public class LiberataRealTimeAPI {
     private TokenResponse getTokenFromCacheOrRefresh(boolean forceRefreshToken) {
         if (forceRefreshToken) {
             LOG.warn("Force refresh token requested. Refreshing token.");
-            return liberataRTIdentity.refreshToken();
+            return liberataTokenHandler.refreshToken();
         }
-        return liberataRTIdentity.getValidToken();
+        return liberataTokenHandler.getValidToken();
     }
 
     private PaymentAccountResponse evaluateError(HttpClientErrorException httpClientErrorException, PaymentAccountRequest paymentByAccountRequest, boolean forceRefreshToken) {
