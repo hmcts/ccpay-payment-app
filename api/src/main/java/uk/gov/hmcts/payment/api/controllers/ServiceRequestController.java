@@ -48,6 +48,7 @@ import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
     import uk.gov.hmcts.payment.api.dto.mapper.PaymentGroupDtoMapper;
     import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestDto;
     import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestPaymentDto;
+    import uk.gov.hmcts.payment.api.exception.IACServiceException;
     import uk.gov.hmcts.payment.api.exception.LiberataServiceTimeoutException;
     import uk.gov.hmcts.payment.api.exceptions.PaymentServiceNotFoundException;
     import uk.gov.hmcts.payment.api.model.FeePayApportion;
@@ -65,7 +66,6 @@ import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
     import java.io.IOException;
     import java.util.List;
     import java.util.Optional;
-    import java.util.concurrent.TimeUnit;
     import java.util.function.Function;
     import java.util.stream.Collectors;
 
@@ -102,6 +102,7 @@ public class ServiceRequestController {
 
     @Autowired
     private FeesService feeService;
+
 
     private String serviceRequestReference;
 
@@ -238,6 +239,10 @@ public class ServiceRequestController {
             LOG.error("PBA-CID={}, serviceRequestReference={}, Exception from Liberata for PBA payment {}", idempotencyKey, serviceRequestReference, liberataServiceTimeoutException);
             responseEntity = new ResponseEntity<>(liberataServiceTimeoutException.getMessage(), HttpStatus.GATEWAY_TIMEOUT);
             responseJson = liberataServiceTimeoutException.getMessage();
+        } catch (IACServiceException iACServiceException) {
+            LOG.error("PBA-CID={}, serviceRequestReference={}, Exception from IAC  for PBA payment {}", idempotencyKey, serviceRequestReference, iACServiceException);
+            responseEntity = new ResponseEntity<>(iACServiceException.getMessage(), HttpStatus.BAD_REQUEST);
+            responseJson = iACServiceException.getMessage();
         } catch (Exception ex) {
             LOG.error("PBA-CID={}, serviceRequestReference={}, Exception from Liberata for PBA payment {}", idempotencyKey, serviceRequestReference, ex);
             responseEntity = new ResponseEntity<>(ex.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);

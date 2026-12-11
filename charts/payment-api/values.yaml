@@ -75,7 +75,9 @@ java:
     PBA_IAC_PAYMENTS_EMAIL_FROM: "no-reply@mail-payment-nonprod.platform.hmcts.net"
     PBA_IAC_PAYMENTS_EMAIL_MESSAGE: "Hi, <br/><br/>Please find attached Payment by Account reconciliation report. <br/><br/>Regards, <br/>Fees & Payments Team <br/><br/>"
     PBA_IAC_PAYMENTS_EMAIL_SUBJECT: "CNP:PBA IAC Reconciliation Report"
-
+    PBA_IAC_MISSING_SURNAME_EMAIL_FROM: "no-reply@mail-payment-nonprod.platform.hmcts.net"
+    PBA_IAC_MISSING_SURNAME_EMAIL_BASE_MESSAGE: "Hi, <br/><br/>IAC PBA Payment Failed - Missing Supplementary Data. No further actions required, and our technical team have been notified.<br/><br/>Surname: {surname}<br>Case Reference : {caseReference}<br>16 Digit Reference : {16digitReference}<br>Date/Time: {timestamp}<br>Service: Immigration & Asylum (IAC)<br/><br/>Please investigate and correct the source data if required."
+    PBA_PAYMENT_RECONCILIATION_STOP_DATETIME: "2026-11-26T09:00:00Z"
     DUPLICATE_PAYMENTS_REPORT_SCHEDULER_ENABLED: "true"
     DUPLICATE_PAYMENTS_EMAIL_FROM: "no-reply@mail-payment-nonprod.platform.hmcts.net"
     DUPLICATE_PAYMENTS_EMAIL_MESSAGE: "Hi, <br/><br/>Please find attached Potential Duplicate Payments report. <br/><br/>Regards, <br/>Fees & Payments Team <br/><br/>"
@@ -195,6 +197,8 @@ java:
           alias: pba.prl.payments.email.to
         - name: pba-iac-payments-email-to
           alias: pba.iac.payments.email.to
+        - name: pba-iac-missing-surname-email-to
+          alias: pba.iac.missing.surname.email.to
         - name: pba-pcs-payments-email-to
           alias: pba.pcs.payments.email.to
         - name: launch-darkly-sdk-key
@@ -265,6 +269,3 @@ java:
           alias: LIBERATA_API_REALTIME_ACCOUNT_USERNAME
         - name: liberata-api-realtime-password
           alias: LIBERATA_API_REALTIME_ACCOUNT_PASSWORD
-
-
-

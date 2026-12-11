@@ -146,6 +146,10 @@ public class PaymentFixture {
 
     public static CreditAccountPaymentRequest aPbaPaymentRequest(String amountString, String service) {
         String ccdCaseNumber = "11113333" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
+        return PaymentFixture.aPbaPaymentRequest(amountString, service, "AA101");
+    }
+    public static CreditAccountPaymentRequest aPbaPaymentRequest(String amountString, String service, String siteId) {
+        String ccdCaseNumber = "11113333" + RandomUtils.nextInt(CCD_EIGHT_DIGIT_LOWER, CCD_EIGHT_DIGIT_UPPER);
         return CreditAccountPaymentRequest.createCreditAccountPaymentRequestDtoWith()
             .amount(new BigDecimal(amountString))
             .description("New passport application")
@@ -153,15 +157,15 @@ public class PaymentFixture {
             .caseReference("aCaseReference")
             .service(service)
             .currency(CurrencyCode.GBP)
-            .siteId("AA101")
+            .siteId(siteId)
             .customerReference("CUST101")
             .organisationName("ORG101")
             .accountNumber("PBAFUNC12345")
             .fees(Lists.newArrayList(
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(amountString))
-                    .code("FEE0001")
-                    .version("1")
+                    .code("FEE0229")
+                    .version("6")
                     .build())
             )
             .build();
@@ -176,15 +180,15 @@ public class PaymentFixture {
             .caseReference("aCaseReference")
             .service(service)
             .currency(CurrencyCode.GBP)
-            .siteId("AAA7")
+            .siteId("AAA6")
             .customerReference("CUST101")
             .organisationName("ORG101")
             .accountNumber("PBAFUNC12345")
             .fees(Lists.newArrayList(
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(amountString))
-                    .code("FEE0001")
-                    .version("1")
+                    .code("FEE0207")
+                    .version("6")
                     .build())
             )
             .build();
@@ -199,7 +203,7 @@ public class PaymentFixture {
             .caseReference("aCaseReference")
             .service(service)
             .currency(CurrencyCode.GBP)
-            .siteId("AA08")
+            .siteId("ABA1")
             .customerReference("CUST101")
             .organisationName("ORG101")
             .accountNumber("PBAFUNC12345")
@@ -207,7 +211,7 @@ public class PaymentFixture {
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(amountString))
                     .code("FEE0002")
-                    .version("1")
+                    .version("9")
                     .build())
             )
             .build();
@@ -252,8 +256,8 @@ public class PaymentFixture {
             .fees(Lists.newArrayList(
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(amountString))
-                    .code("FEE0001")
-                    .version("1")
+                    .code("FEE0309")
+                    .version("6")
                     .build())
             )
             .build();
@@ -299,8 +303,8 @@ public class PaymentFixture {
             .fees(Lists.newArrayList(
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(amountString))
-                    .code("FEE0001")
-                    .version("1")
+                    .code("FEE0219")
+                    .version("8")
                     .feeAmount(new BigDecimal(amountString))
                     .build())
             )
@@ -309,6 +313,11 @@ public class PaymentFixture {
 
     public static CreditAccountPaymentRequest aPbaPaymentRequestForProbateWithFeeCode(
         final String amountString, final String feeCode, final String service, final String pbaAccountNumber, String ccdCaseNumber) {
+        return PaymentFixture.aPbaPaymentRequestForProbateWithFeeCode(amountString, feeCode, service, pbaAccountNumber, ccdCaseNumber, "8");
+    }
+
+    public static CreditAccountPaymentRequest aPbaPaymentRequestForProbateWithFeeCode(
+        final String amountString, final String feeCode, final String service, final String pbaAccountNumber, String ccdCaseNumber, String version) {
         return CreditAccountPaymentRequest.createCreditAccountPaymentRequestDtoWith()
             .amount(new BigDecimal(amountString))
             .description("New passport application")
@@ -324,7 +333,7 @@ public class PaymentFixture {
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(amountString))
                     .code(feeCode)
-                    .version("1")
+                    .version(version)
                     .build())
             )
             .build();
@@ -355,7 +364,7 @@ public class PaymentFixture {
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(feeAmount1))
                     .code(feeCode1)
-                    .version("1")
+                    .version("8")
                     .build(),
                 FeeDto.feeDtoWith()
                     .calculatedAmount(new BigDecimal(feeAmount2))
