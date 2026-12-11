@@ -3,6 +3,7 @@ package uk.gov.hmcts.payment.api.mapper;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.BeforeClass;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
@@ -35,6 +36,7 @@ import uk.gov.hmcts.payment.api.dto.liberata.PaymentByAccountRequest;
 import uk.gov.hmcts.payment.api.dto.liberata.PaymentRequest;
 import uk.gov.hmcts.payment.api.dto.liberata.identity.TokenResponse;
 import uk.gov.hmcts.payment.api.service.LiberataRealTimeAPI;
+import uk.gov.hmcts.payment.api.service.LiberataTokenHandler;
 
 @RunWith(MockitoJUnitRunner.class)
 public class PBAStatusErrorMapperTest {
@@ -47,6 +49,12 @@ public class PBAStatusErrorMapperTest {
     @Mock
     private uk.gov.hmcts.payment.api.mapper.liberata.identity.AccessTokenDtoToTokenResponseMapper accessTokenDtoToTokenResponseMapper;
 
+    @Mock
+    private LiberataTokenHandler liberataTokenHandler;
+
+    @Mock
+    private uk.gov.hmcts.payment.api.mapper.liberata.account.LiberataAccountMapper liberataAccountMapper;
+
     @InjectMocks
     private LiberataRealTimeAPI liberataRealTimeAPI;
 
@@ -57,6 +65,12 @@ public class PBAStatusErrorMapperTest {
                                         .amount(new BigDecimal("10.00"))
                                         .accountNumber("PBA1234567")
                                         .build();
+    }
+
+    @Before
+    public void setUp() {
+        // Ensure mocks are properly set up (Mockito should handle this with @InjectMocks, but explicit setup ensures it)
+        org.mockito.MockitoAnnotations.openMocks(this);
     }
 
 
@@ -241,10 +255,9 @@ public class PBAStatusErrorMapperTest {
             .paymentByAccountRequest(pbaReq)
             .build();
 
-        // prepare token and stub getValidToken by spying the injected instance
+        // prepare token and stub getValidToken
         TokenResponse token = new TokenResponse("plain-text-token", 1000000L, System.currentTimeMillis());
-        LiberataRealTimeAPI spyApi = spy(liberataRealTimeAPI);
-        doReturn(token).when(spyApi).getValidToken();
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         // prepare expected PaymentAccountResponse
         PaymentAccountResponse expected = PaymentAccountResponse.paymentDtoWith()
@@ -255,7 +268,7 @@ public class PBAStatusErrorMapperTest {
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(PaymentAccountResponse.class)))
             .thenReturn(ResponseEntity.ok(expected));
 
-        PaymentAccountResponse resp = spyApi.payByAccount(request);
+        PaymentAccountResponse resp = liberataRealTimeAPI.payByAccount(request);
 
         assertThat(resp).isNotNull();
         assertThat(resp.getStatus()).isEqualTo("success");
@@ -275,8 +288,7 @@ public class PBAStatusErrorMapperTest {
             .build();
 
         TokenResponse token = new TokenResponse("plain-text-token", 1000000L, System.currentTimeMillis());
-        LiberataRealTimeAPI spyApi = spy(liberataRealTimeAPI);
-        doReturn(token).when(spyApi).getValidToken();
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         PaymentAccountResponse errorResp = PaymentAccountResponse.paymentDtoWith()
             .status("error")
@@ -290,7 +302,7 @@ public class PBAStatusErrorMapperTest {
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(PaymentAccountResponse.class)))
             .thenThrow(httpEx);
 
-        PaymentAccountResponse resp = spyApi.payByAccount(request);
+        PaymentAccountResponse resp = liberataRealTimeAPI.payByAccount(request);
 
         assertThat(resp).isNotNull();
         assertThat(resp.getStatus()).isEqualTo("error");
@@ -311,8 +323,7 @@ public class PBAStatusErrorMapperTest {
             .build();
 
         TokenResponse token = new TokenResponse("plain-text-token", 1000000L, System.currentTimeMillis());
-        LiberataRealTimeAPI spyApi = spy(liberataRealTimeAPI);
-        doReturn(token).when(spyApi).getValidToken();
+        when(liberataTokenHandler.getValidToken()).thenReturn(token);
 
         HttpClientErrorException httpEx = mock(HttpClientErrorException.class);
         when(httpEx.getResponseBodyAs(PaymentAccountResponse.class)).thenThrow(new RuntimeException("parse fail"));
@@ -322,7 +333,7 @@ public class PBAStatusErrorMapperTest {
             .thenThrow(httpEx);
 
         try {
-            spyApi.payByAccount(request);
+            liberataRealTimeAPI.payByAccount(request);
             org.junit.Assert.fail("Expected RuntimeException");
         } catch (RuntimeException ex) {
             assertThat(ex.getMessage()).contains("Error posting payment to Liberata");
