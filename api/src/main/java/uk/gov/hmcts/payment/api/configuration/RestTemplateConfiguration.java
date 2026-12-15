@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-import org.springframework.http.client.BufferingClientHttpRequestFactory;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
@@ -52,20 +51,11 @@ public class RestTemplateConfiguration {
     public RestTemplate restTemplateRefundsGroup() {
         return new RestTemplate(new HttpComponentsClientHttpRequestFactory());
     }
-    @Bean(name = "liberataRestTemplate")
+
+    @Bean (value = "liberataRestTemplate")
     public RestTemplate liberataRestTemplate() {
-
-        HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory();
-
-        // Connection settings
-        requestFactory.setConnectionRequestTimeout(30000);
-        requestFactory.setConnectionRequestTimeout(30000);
-        requestFactory.setReadTimeout(30000);
-
-        RestTemplate restTemplate = new RestTemplate(new BufferingClientHttpRequestFactory(requestFactory));
-        return restTemplate;
+        return new RestTemplate(new HttpComponentsClientHttpRequestFactory());
     }
-
 
     @Bean (value = "restTemplateIacSupplementaryInfo")
     public RestTemplate restTemplateIacSupplementaryInfo() {
