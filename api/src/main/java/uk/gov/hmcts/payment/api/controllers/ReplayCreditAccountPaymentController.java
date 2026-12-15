@@ -26,7 +26,6 @@ import uk.gov.hmcts.payment.api.model.PaymentStatus;
 import uk.gov.hmcts.payment.api.service.ReplayCreditAccountPaymentService;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.PaymentException;
 import uk.gov.hmcts.payment.api.v1.model.exceptions.PaymentNotFoundException;
-import uk.gov.hmcts.payment.api.util.LogSanitizer;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -34,8 +33,6 @@ import java.io.Reader;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
-
-import static uk.gov.hmcts.payment.api.util.LogSanitizer.sanitize;
 
 @RestController
 @Tag(name = "Replay Credit Account Payment")
@@ -138,27 +135,19 @@ public class ReplayCreditAccountPaymentController {
 
         try {
             // Call the Payment PBA API v1
-            ResponseEntity<?> paymentDtoResponseEntity = creditAccountPaymentController.createCreditAccountPayment(replayCreditAccountPaymentDTO.getCreditAccountPaymentRequest(),headers);
-            if (paymentDtoResponseEntity != null && paymentDtoResponseEntity.getBody() instanceof PaymentDto) {
-                PaymentDto paymentDto = (PaymentDto) paymentDtoResponseEntity.getBody();
+            ResponseEntity<PaymentDto> paymentDtoResponseEntity = creditAccountPaymentController.createCreditAccountPayment(replayCreditAccountPaymentDTO.getCreditAccountPaymentRequest(),headers);
+            if (paymentDtoResponseEntity != null) {
+                PaymentDto paymentDto = paymentDtoResponseEntity.getBody();
                 if (paymentDto != null && paymentDto.getReference() != null) {
                     String newPaymentReference = paymentDto.getReference();
-                    LOG.atInfo()
-                        .addArgument(() -> sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()))
-                        .addArgument(() -> sanitize(newPaymentReference))
-                        .addArgument(() -> sanitize(replayCreditAccountPaymentDTO.getCreditAccountPaymentRequest().getCcdCaseNumber()))
-                        .log("REPLAY_CREDIT_ACCOUNT_PAYMENT: Existing Payment Reference : {} New Payment Reference : {} CCD_CASE_NUMBER : {}");
+                    LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT:  Existing Payment Reference : " + replayCreditAccountPaymentDTO.getExistingPaymentReference()
+                        + " New Payment Reference : " + newPaymentReference
+                        + " CCD_CASE_NUMBER : " + replayCreditAccountPaymentDTO.getCreditAccountPaymentRequest().getCcdCaseNumber());
                 }
-            } else {
-                LOG.atInfo()
-                    .addArgument(() -> sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()))
-                    .log("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}");
             }
 
         } catch (Exception exception) {
-            LOG.atInfo()
-                .addArgument(() -> sanitize(replayCreditAccountPaymentDTO.getExistingPaymentReference()))
-                .log("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference ={}");
+            LOG.info("REPLAY_CREDIT_ACCOUNT_PAYMENT ERROR: Replay PBA Payment ERROR for reference =" + replayCreditAccountPaymentDTO.getExistingPaymentReference());
         }
     }
 

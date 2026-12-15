@@ -138,15 +138,24 @@ public class IdamService {
             password,
             SCOPES,
             GRANT_TYPE,
-            testConfig.getIdamPayBubbleClientID(),
-            testConfig.getIdamPayBubbleClientSecret(),
-            testConfig.getIdamPayBubbleClientRedirectUri()
+            testConfig.getOauth2().getClientId(),
+            testConfig.getOauth2().getClientSecret(),
+            testConfig.getOauth2().getRedirectUrl()
         );
 
         return BEARER + tokenExchangeResponse.getAccessToken();
     }
 
     public String authenticateUserWithSearchScope(String username, String password) {
+        String authorisation = username + ":" + password;
+        String base64Authorisation = Base64.getEncoder().encodeToString(authorisation.getBytes());
+
+        LOG.info("username : " + username);
+        LOG.info("password : " + password);
+        LOG.info("base64Authorisation : " + base64Authorisation);
+        LOG.info("testConfig.getIdamPayBubbleClientID() : " + testConfig.getIdamPayBubbleClientID());
+        LOG.info("testConfig.getIdamPayBubbleClientSecret() : " + testConfig.getIdamPayBubbleClientSecret());
+
         try {
             TokenExchangeResponse tokenExchangeResponse = idamApi.exchangeCode(username,
                 password,
@@ -154,7 +163,7 @@ public class IdamService {
                 GRANT_TYPE,
                 testConfig.getIdamPayBubbleClientID(),
                 testConfig.getIdamPayBubbleClientSecret(),
-                testConfig.getIdamPayBubbleClientRedirectUri());
+                testConfig.getOauth2().getRedirectUrl());
 
             return BEARER + tokenExchangeResponse.getAccessToken();
         } catch (Exception ex) {
@@ -164,14 +173,23 @@ public class IdamService {
     }
 
     public String authenticateUserWithCreateScope(String username, String password) {
+        String authorisation = username + ":" + password;
+        String base64Authorisation = Base64.getEncoder().encodeToString(authorisation.getBytes());
+
+        LOG.info("username : " + username);
+        LOG.info("password : " + password);
+        LOG.info("base64Authorisation : " + base64Authorisation);
+        LOG.info("testConfig.getOauth2().getClientId() : " + testConfig.getOauth2().getClientId());
+        LOG.info("testConfig.getOauth2().getRedirectUrl() : " + testConfig.getOauth2().getRedirectUrl());
+
         try {
             TokenExchangeResponse tokenExchangeResponse = idamApi.exchangeCode(username,
                 password,
                 SCOPES_CREATE_USER,
                 GRANT_TYPE,
-                testConfig.getIdamPayBubbleClientID(),
-                testConfig.getIdamPayBubbleClientSecret(),
-                testConfig.getIdamPayBubbleClientRedirectUri());
+                testConfig.getIdamRefDataApiClientId(),
+                testConfig.getIdamRefDataApiClientSecret(),
+                testConfig.getOauth2().getRedirectUrl());
 
             return BEARER + tokenExchangeResponse.getAccessToken();
         } catch (Exception ex) {
@@ -181,14 +199,24 @@ public class IdamService {
     }
 
     public String authenticateUserWithCreateAndSearchScope(String username, String password) {
+        String authorisation = username + ":" + password;
+        String base64Authorisation = Base64.getEncoder().encodeToString(authorisation.getBytes());
+
+        LOG.info("username : " + username);
+        LOG.info("password : " + password);
+        LOG.info("base64Authorisation : " + base64Authorisation);
+        LOG.info(" testConfig.getIdamRefDataApiClientId() : " +  testConfig.getIdamRefDataApiClientId());
+        LOG.info(" testConfig.getIdamRefDataApiClientSecret() : " +  testConfig.getIdamRefDataApiClientSecret());
+        LOG.info("testConfig.getOauth2().getRedirectUrl() : " + testConfig.getOauth2().getRedirectUrl());
+
         try {
             TokenExchangeResponse tokenExchangeResponse = idamApi.exchangeCode(username,
                 password,
                 SCOPES_CREATE_USER_AND_SEARCH_USER,
                 GRANT_TYPE,
-                testConfig.getIdamPayBubbleClientID(),
-                testConfig.getIdamPayBubbleClientSecret(),
-                testConfig.getIdamPayBubbleClientRedirectUri());
+                testConfig.getIdamRefDataApiClientId(),
+                testConfig.getIdamRefDataApiClientSecret(),
+                testConfig.getOauth2().getRedirectUrl());
 
             return BEARER + tokenExchangeResponse.getAccessToken();
         } catch (Exception ex) {
@@ -280,15 +308,5 @@ public class IdamService {
             }
         }
         throw new IllegalStateException("Unable to authenticate IDAM user with create/search scope after retries for " + username);
-    }
-
-    public String getUserDetails(String accessToken) {
-        try {
-            IdamApi.IdamGetUserDetailsResponse idamGetUserDetailsResponse = idamApi.getDetails(accessToken);
-            return idamGetUserDetailsResponse.getId();
-        } catch (Exception ex) {
-            LOG.info(ex.getMessage());
-        }
-        return null;
     }
 }
