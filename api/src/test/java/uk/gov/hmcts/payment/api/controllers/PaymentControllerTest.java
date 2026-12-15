@@ -18,6 +18,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +54,7 @@ import uk.gov.hmcts.payment.api.v1.componenttests.sugar.RestActions;
 import java.math.BigDecimal;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
@@ -102,6 +104,8 @@ public class PaymentControllerTest extends PaymentsDataUtil {
     private WebApplicationContext webApplicationContext;
     @Autowired
     private ObjectMapper objectMapper;
+    @Autowired
+    private PaymentController paymentController;
     @MockitoBean
     private LaunchDarklyFeatureToggler featureToggler;
     @MockitoBean
@@ -110,6 +114,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
     protected CustomResultMatcher body() {
         return new CustomResultMatcher(objectMapper);
     }
+
 
     @Before
     public void setup() {
@@ -121,6 +126,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
             .withAuthorizedUser(USER_ID)
             .withUserId(USER_ID)
             .withReturnUrl("https://www.moneyclaims.service.gov.uk");
+        ReflectionTestUtils.setField(paymentController, "pbaPaymentsReconciliationStopDatetime",    Instant.MAX);
     }
 
     @Test
@@ -530,6 +536,33 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse paymentsResponse = objectMapper.readValue(result.getResponse().getContentAsString(), PaymentsResponse.class);
 
         assertPbaPaymentsForLibereta(paymentsResponse.getPayments());
+
+    }
+    @Test
+    @Transactional
+    public void searchPaymentsByApportion_withPbaIgnoreFalse_shouldReturnPbaPayments() throws Exception {
+
+        ReflectionTestUtils.setField(paymentController, "pbaPaymentsReconciliationStopDatetime", Instant.MAX);
+        populateCardPaymentToDb("1");
+        populateCreditAccountPaymentToDb("2");
+
+        String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
+        String endDate = LocalDate.now().toString(DATE_FORMAT);
+
+        MvcResult result = restActions
+            .get("/reconciliation-payments?start_date=" + startDate + "&end_date=" + endDate
+                + "&pba_payment_reconciliation_ignore=false")
+            .andExpect(status().isOk())
+            .andReturn();
+
+        ReconciliationPaymentsResponse paymentsResponse = objectMapper.readValue(
+            result.getResponse().getContentAsString(),
+            ReconciliationPaymentsResponse.class
+        );
+        assertThat(paymentsResponse.getPayments()).hasSize(2);
+        assertThat(paymentsResponse.getPayments())
+            .extracting("method")
+            .contains("card", "payment by account");
 
     }
 
@@ -1118,8 +1151,20 @@ public class PaymentControllerTest extends PaymentsDataUtil {
     @Transactional
     public void shouldCheckAmountDueIsCalculatedFromApportionTableWhenApportionFlagToggledOFFForCardPayments() throws Exception {
         String paymentReference = "RC-1519-9028-1909-1435";
-        populateTelephonyPaymentToDb(paymentReference, false);
-
+        Payment payment = populateTelephonyPaymentToDb(paymentReference, false);
+        PaymentFeeLink paymentFeeLink = payment.getPaymentLink();
+        List<PaymentFeeLink> paymentFeeLinkList = new ArrayList<>();
+        paymentFeeLinkList.add(paymentFeeLink);
+        List<FeePayApportion> feePayApportionList = new ArrayList<>();
+        FeePayApportion feePayApportion = FeePayApportion.feePayApportionWith()
+            .id(1)
+            .apportionAmount(BigDecimal.valueOf(100))
+            .apportionAmount(BigDecimal.valueOf(100))
+            .apportionType("AUTO")
+            .feeId(1)
+            .feeAmount(BigDecimal.valueOf(100))
+            .build();
+        feePayApportionList.add(feePayApportion);
         String startDate = LocalDateTime.now().toString(DATE_FORMAT);
         String endDate = LocalDateTime.now().toString(DATE_FORMAT);
         when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(false);
@@ -1132,7 +1177,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments).hasSize(1);
+        assertThat(payments.size()).isEqualTo(1);
     }
 
     @Test
@@ -1141,6 +1186,16 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         String paymentReference = "RC-1519-9028-1909-1435";
         Payment payment = populateTelephonyPaymentToDb(paymentReference, false);
 
+        List<FeePayApportion> feePayApportionList = new ArrayList<>();
+        FeePayApportion feePayApportion = FeePayApportion.feePayApportionWith()
+            .id(1)
+            .apportionAmount(BigDecimal.valueOf(100))
+            .apportionAmount(BigDecimal.valueOf(100))
+            .apportionType("AUTO")
+            .feeId(1)
+            .feeAmount(BigDecimal.valueOf(100))
+            .build();
+        feePayApportionList.add(feePayApportion);
         String startDate = LocalDateTime.now().toString(DATE_FORMAT);
         String endDate = LocalDateTime.now().toString(DATE_FORMAT);
         when(featureToggler.getBooleanValue("apportion-feature", false)).thenReturn(true);
@@ -1154,7 +1209,7 @@ public class PaymentControllerTest extends PaymentsDataUtil {
         PaymentsResponse response = objectMapper.readValue(result1.getResponse().getContentAsByteArray(), PaymentsResponse.class);
         List<PaymentDto> payments = response.getPayments();
         assertNotNull(payments);
-        assertThat(payments).hasSize(1);
+        assertThat(payments.size()).isEqualTo(1);
     }
 
     @Test
@@ -1375,6 +1430,32 @@ public class PaymentControllerTest extends PaymentsDataUtil {
 
         ReconciliationPaymentsResponse paymentsResponse = objectMapper.readValue(responseBody, ReconciliationPaymentsResponse.class);
         assertThat(paymentsResponse.getPayments()).hasSize(2);
+    }
+
+    @Test
+    @Transactional
+    public void searchPaymentsByApportion_withPbaIgnoreTrue_shouldIgnorePbaPayments() throws Exception {
+
+        ReflectionTestUtils.setField(paymentController, "pbaPaymentsReconciliationStopDatetime", Instant.MAX);
+        populateCardPaymentToDb("1");
+        populateCreditAccountPaymentToDb("2");
+
+        String startDate = LocalDate.now().minusDays(1).toString(DATE_FORMAT);
+        String endDate = LocalDate.now().toString(DATE_FORMAT);
+
+        MvcResult result = restActions
+            .get("/reconciliation-payments?start_date=" + startDate + "&end_date=" + endDate
+                + "&pba_payment_reconciliation_ignore=true")
+            .andExpect(status().isOk())
+            .andReturn();
+
+        ReconciliationPaymentsResponse paymentsResponse = objectMapper.readValue(
+            result.getResponse().getContentAsString(),
+            ReconciliationPaymentsResponse.class
+        );
+        assertThat(paymentsResponse.getPayments().size()).isEqualTo(2);
+        assertThat(paymentsResponse.getPayments().getFirst().getMethod()).isEqualTo("card");
+
     }
 
     @Test
