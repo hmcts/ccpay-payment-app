@@ -65,8 +65,7 @@ public class AccountServiceImpl implements AccountService<AccountDto, String> {
                     .build();
             }
 
-            String accessToken = liberataRealTimeAPI.getValidToken().getAccessToken();
-            return liberataRealTimeAPI.getAccountDetails(accessToken, pbaCode);
+            return liberataRealTimeAPI.getAccountDetails(pbaCode);
         });
     }
 }
