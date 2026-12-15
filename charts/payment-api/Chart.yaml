@@ -9,10 +9,10 @@ maintainers:
     email: ccpay@hmcts.net
 dependencies:
   - name: java
-    version: 6.1.1
+    version: 6.1.2
     repository: 'oci://hmctsprod.azurecr.io/helm'
   - name: ccpay-refunds-api
-    version: 1.0.59
+    version: 1.0.60
     repository: 'oci://hmctsprod.azurecr.io/helm'
     condition: ccpay-refunds-api.enabled
   - name: ccpay-bulkscanning-api

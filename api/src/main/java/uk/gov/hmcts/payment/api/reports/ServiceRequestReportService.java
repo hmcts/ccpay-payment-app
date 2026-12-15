@@ -83,7 +83,7 @@ public class ServiceRequestReportService {
     private void sendEmail(Email email, byte[] paymentsCsvByteArray, String csvFileName) {
         email.setAttachments(newArrayList(csv(paymentsCsvByteArray, csvFileName)));
         emailService.sendEmail(email);
-        LOG.info("ServiceRequestReportService - report email sent to {}", Arrays.toString(email.getTo()));
+        LOG.info("ServiceRequestReportService - report email sent");
     }
 
     private byte[] createDuplicateSRCsvByteArray(Map<DuplicateServiceRequestKey, Integer> duplicateServiceRequestMap, String csvFileName, ServiceRequestReportConfig reportConfig) {
