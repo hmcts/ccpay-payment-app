@@ -157,6 +157,8 @@ java:
           alias: gov.pay.auth.key.adoption_web
         - name: gov-pay-keys-pcs
           alias: gov.pay.auth.key.pcs_api
+        - name: gov-pay-keys-pt
+          alias: gov.pay.auth.key.pt_api
         - name: gov-pay-keys-prl
           alias: gov.pay.auth.key.prl_cos_api
         - name: liberata-keys-oauth2-client-id
