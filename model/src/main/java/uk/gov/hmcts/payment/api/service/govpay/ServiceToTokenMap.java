@@ -19,6 +19,7 @@ public class ServiceToTokenMap {
         servicesMap.put("immigration and asylum appeals", "iac");
         servicesMap.put("mortgage and landlord possession claims", "pcs_api");
         servicesMap.put("damages", "cmc");
+        servicesMap.put("residential property", "pt_api");
     }
 
     public String getServiceKeyVaultName(String serviceName) {

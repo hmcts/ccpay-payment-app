@@ -102,6 +102,7 @@ public class PaymentServiceImpl implements PaymentService<PaymentFeeLink, String
         serviceNameMap.put("PRL", "Family Private Law");
         serviceNameMap.put("SPEC", "Specified Money Claims");
         serviceNameMap.put("PCS", "Mortgage and Landlord Possession Claims");
+        serviceNameMap.put("PT", "Residential Property");
     }
 
     @Override
