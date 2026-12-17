@@ -22,6 +22,7 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.MOCK;
 import uk.gov.hmcts.payment.api.model.Payment;
@@ -66,6 +67,56 @@ public class FeePayApportionServiceTest extends TestUtil {
         paymentFeeLinkRepository.save(paymentFeeLink);
         when(feePayApportionRepository.findByPaymentId(any())).thenThrow(new RuntimeException("DB Exception"));
         feePayApportionService.updateFeeAmountDue(paymentFeeLink.getPayments().getFirst());
+    }
+
+    @Test
+    public void updateFeeAmountDueShouldNotDeductCallSurplusFromFee() {
+        PaymentFee fee = PaymentFee.feeWith().id(1).amountDue(BigDecimal.ZERO).build();
+        FeePayApportion apportion = FeePayApportion.feePayApportionWith()
+            .paymentId(2)
+            .feeId(1)
+            .apportionAmount(BigDecimal.ZERO)
+            .callSurplusAmount(BigDecimal.valueOf(62))
+            .build();
+        Payment duplicatePayment = Payment.paymentWith()
+            .id(2)
+            .amount(BigDecimal.valueOf(62))
+            .reference("RC-duplicate")
+            .paymentStatus(PaymentStatus.paymentStatusWith().name("success").build())
+            .build();
+
+        when(feePayApportionRepository.findByPaymentId(2)).thenReturn(Optional.of(Collections.singletonList(apportion)));
+        when(paymentFeeRepository.findById(1)).thenReturn(Optional.of(fee));
+
+        feePayApportionService.updateFeeAmountDue(duplicatePayment);
+
+        assertThat(fee.getAmountDue()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(apportion.getCallSurplusAmount()).isEqualByComparingTo(BigDecimal.valueOf(62));
+    }
+
+    @Test
+    public void updateFeeAmountDueShouldReduceFeeOnlyByApportionAmount() {
+        PaymentFee fee = PaymentFee.feeWith().id(1).amountDue(BigDecimal.valueOf(20)).build();
+        FeePayApportion apportion = FeePayApportion.feePayApportionWith()
+            .paymentId(2)
+            .feeId(1)
+            .apportionAmount(BigDecimal.valueOf(20))
+            .callSurplusAmount(BigDecimal.valueOf(10))
+            .build();
+        Payment surplusPayment = Payment.paymentWith()
+            .id(2)
+            .amount(BigDecimal.valueOf(30))
+            .reference("RC-surplus")
+            .paymentStatus(PaymentStatus.paymentStatusWith().name("success").build())
+            .build();
+
+        when(feePayApportionRepository.findByPaymentId(2)).thenReturn(Optional.of(Collections.singletonList(apportion)));
+        when(paymentFeeRepository.findById(1)).thenReturn(Optional.of(fee));
+
+        feePayApportionService.updateFeeAmountDue(surplusPayment);
+
+        assertThat(fee.getAmountDue()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(apportion.getCallSurplusAmount()).isEqualByComparingTo(BigDecimal.valueOf(10));
     }
 
     @Test(expected = PaymentException.class)
