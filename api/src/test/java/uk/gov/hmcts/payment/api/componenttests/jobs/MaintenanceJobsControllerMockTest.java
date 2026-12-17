@@ -14,6 +14,7 @@ import uk.gov.hmcts.payment.api.dto.Reference;
 import uk.gov.hmcts.payment.api.model.PaymentFeeLink;
 import uk.gov.hmcts.payment.api.service.DelegatingPaymentService;
 import uk.gov.hmcts.payment.api.service.PaymentService;
+import uk.gov.hmcts.payment.api.service.TelephonyCallbackAlertService;
 
 import java.util.Arrays;
 
@@ -33,6 +34,9 @@ public class MaintenanceJobsControllerMockTest {
 
     @Mock
     private DelegatingPaymentService<PaymentFeeLink, String> delegatingPaymentService;
+
+    @Mock
+    private TelephonyCallbackAlertService telephonyCallbackAlertService;
 
     @InjectMocks
     private MaintenanceJobsController controller;
@@ -89,6 +93,14 @@ public class MaintenanceJobsControllerMockTest {
 
         verify(paymentService).listInitiatedStatusPaymentsReferences();
         verify(delegatingPaymentService).retrieveWithCallBack(reference.getReference());
+    }
+
+    @Test
+    public void testTelephonyCallbackCheckReturns200() throws Exception {
+        this.mockMvc.perform(patch("/jobs/telephony-callback-check"))
+            .andExpect(status().isOk());
+
+        verify(telephonyCallbackAlertService).checkForMissingCallbacks();
     }
 
 }

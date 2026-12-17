@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: PAY-9123-telephony-callback-alert
+      author: payment-team
+      changes:
+        - createTable:
+            tableName: telephony_callback_alert
+            columns:
+              - column:
+                  name: id
+                  type: integer
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: payment_reference
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: date_created
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: payment
+            indexName: ix_pay_channel_status_created
+            columns:
+              - column:
+                  name: payment_channel
+              - column:
+                  name: payment_status
+              - column:
+                  name: date_created

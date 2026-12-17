@@ -26,6 +26,13 @@ java:
     OIDC_S2S_MICROSERVICE_NAME: ccpay_bubble
     OIDC_AUDIENCE_LIST: paybubble,iac,cmc_citizen,probate,divorce,xuiwebapp,xuimowebapp,xuiaowebapp,fees_admin_frontend,finrem,bar_frontend,fpl_case_service,ccd_gateway
     LAUNCH_DARKLY_USER_NAME_PREFIX: '{{ .Values.global.environment }}'
+    ENVIRONMENT_NAME: '{{ .Values.global.environment }}'
+
+    TELEPHONY_CALLBACK_ALERT_ENABLED: "false"
+    TELEPHONY_CALLBACK_ALERT_EXPIRY_HOURS: "2"
+    TELEPHONY_CALLBACK_ALERT_WINDOW_HOURS: "8"
+    TELEPHONY_CALLBACK_ALERT_EMAIL_FROM: "no-reply@mail-payment-nonprod.platform.hmcts.net"
+    TELEPHONY_CALLBACK_ALERT_EMAIL_SUBJECT: "Telephony callback alert"
 
     AUTH_PROVIDER_SERVICE_CLIENT_BASEURL: http://rpe-service-auth-provider-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal
     AUTH_IDAM_CLIENT_BASEURL: https://idam-api.{{ .Values.global.environment }}.platform.hmcts.net
