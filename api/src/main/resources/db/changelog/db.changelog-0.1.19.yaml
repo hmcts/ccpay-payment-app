@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1810000000000-6
+      author: jhilling
+      runInTransaction: false
+      changes:
+        - sql:
+            splitStatements: true
+            sql: >
+              CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_payment_internal_reference
+              ON payment USING btree (internal_reference)
+              WHERE internal_reference IS NOT NULL;
