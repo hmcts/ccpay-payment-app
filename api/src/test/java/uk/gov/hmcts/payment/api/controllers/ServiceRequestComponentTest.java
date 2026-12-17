@@ -17,14 +17,19 @@ import org.springframework.test.context.junit4.SpringRunner;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.web.context.WebApplicationContext;
+import uk.gov.hmcts.fees2.register.api.contract.Fee2Dto;
+import uk.gov.hmcts.fees2.register.api.contract.FeeVersionDto;
+import uk.gov.hmcts.fees2.register.api.contract.Jurisdiction1Dto;
+import uk.gov.hmcts.fees2.register.api.contract.Jurisdiction2Dto;
 import uk.gov.hmcts.payment.api.configuration.LaunchDarklyFeatureToggler;
 import uk.gov.hmcts.payment.api.contract.util.CurrencyCode;
 import uk.gov.hmcts.payment.api.domain.service.ServiceRequestCancellationEligibilityService;
 import uk.gov.hmcts.payment.api.domain.service.ServiceRequestCancellationEligibilityService.Eligibility;
-import uk.gov.hmcts.payment.api.dto.AccountDto;
 import uk.gov.hmcts.payment.api.dto.OnlineCardPaymentRequest;
 import uk.gov.hmcts.payment.api.dto.PaymentGroupDto;
 import uk.gov.hmcts.payment.api.dto.PaymentGroupResponse;
+import uk.gov.hmcts.payment.api.dto.liberata.PaymentAccountRequest;
+import uk.gov.hmcts.payment.api.dto.liberata.PaymentAccountResponse;
 import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestCancelDto;
 import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestPaymentDto;
 import uk.gov.hmcts.payment.api.external.client.dto.CreatePaymentRequest;
@@ -40,21 +45,23 @@ import uk.gov.hmcts.payment.api.model.PaymentFee;
 import uk.gov.hmcts.payment.api.model.PaymentFeeLink;
 import uk.gov.hmcts.payment.api.model.PaymentFeeLinkRepository;
 import uk.gov.hmcts.payment.api.reports.FeesRegisterClient;
-import uk.gov.hmcts.payment.api.service.AccountService;
 import uk.gov.hmcts.payment.api.service.DelegatingPaymentService;
+import uk.gov.hmcts.payment.api.service.LiberataRealTimeAPI;
 import uk.gov.hmcts.payment.api.service.PaymentRefundsService;
 import uk.gov.hmcts.payment.api.service.ReferenceDataService;
 import uk.gov.hmcts.payment.api.service.RefundRemissionEnableService;
 import uk.gov.hmcts.payment.api.servicebus.TopicClientProxy;
-import uk.gov.hmcts.payment.api.util.AccountStatus;
 import uk.gov.hmcts.payment.api.v1.componenttests.backdoors.ServiceResolverBackdoor;
 import uk.gov.hmcts.payment.api.v1.componenttests.backdoors.UserResolverBackdoor;
 import uk.gov.hmcts.payment.api.v1.componenttests.sugar.RestActions;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -80,6 +87,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
+import static uk.gov.hmcts.fees2.register.api.contract.Fee2Dto.fee2DtoWith;
 
 /**
  * This test uses a real ServiceRequestDomainService
@@ -139,9 +147,6 @@ public class ServiceRequestComponentTest {
     @MockitoBean
     private DelegatingPaymentService<GovPayPayment, String> delegateGovPay;
 
-    @MockitoBean
-    private AccountService<AccountDto, String> accountService;
-
     // Keep feature flags and display-only dependencies local to these payment tests.
     @MockitoBean
     private LaunchDarklyFeatureToggler featureToggler;
@@ -155,6 +160,9 @@ public class ServiceRequestComponentTest {
     // The case payment groups endpoint asks the refunds app about refunds and remissions.
     @MockitoBean
     private PaymentRefundsService paymentRefundsService;
+
+    @MockitoBean
+    LiberataRealTimeAPI liberataRealTimeAPI;
 
     private RestActions restActions;
 
@@ -351,17 +359,35 @@ public class ServiceRequestComponentTest {
     /**
      * Test that an unpaid service request that has not been cancelled can still be paid by PBA.
      * The payment is saved in the database, and repeating the same request returns the original
-     * payment without creating another payment, checking the account again or sending another callback.
+     * payment without creating another payment, submitting another payment to Liberata or sending another callback.
      */
     @Test
     public void pbaPaymentForOpenServiceRequestIsPersistedAndReplayedWithoutAddingAnotherPayment() throws Exception {
+
+        FeeVersionDto feeVersionDto = FeeVersionDto.feeVersionDtoWith().version(1).build();
+
+        Fee2Dto fee = fee2DtoWith()
+            .code("FEE0001")
+            .currentVersion(feeVersionDto)
+            .jurisdiction1Dto(Jurisdiction1Dto.jurisdiction1TypeDtoWith().name("j1").build())
+            .jurisdiction2Dto(Jurisdiction2Dto.jurisdiction2TypeDtoWith().name("j2").build())
+            .feeVersionDtos(Collections.singletonList(feeVersionDto)).build();
+
+        when(feesRegisterClient.getFeesDataAsMap())
+            .thenReturn(Optional.of(Map.of(fee.getCode(), fee)));
+
+        PaymentAccountResponse paymentAccountResponse = PaymentAccountResponse.paymentDtoWith()
+            .message("hello")
+            .status("success")
+            .reason("some reason")
+            .trading_name("the trading name")
+            .build();
+
+        when(liberataRealTimeAPI.payByAccount(any())).thenReturn(paymentAccountResponse);
+
         PaymentFeeLink serviceRequest = saveUnpaidServiceRequest();
+
         String accountNumber = "PBA12345";
-        when(accountService.retrieve(accountNumber)).thenReturn(AccountDto.accountDtoWith()
-            .accountNumber(accountNumber)
-            .status(AccountStatus.ACTIVE)
-            .availableBalance(new BigDecimal("100.00"))
-            .build());
 
         ServiceRequestPaymentDto paymentRequest = ServiceRequestPaymentDto.paymentDtoWith()
             .amount(new BigDecimal("10.00"))
@@ -401,7 +427,25 @@ public class ServiceRequestComponentTest {
                 .isEqualTo(1);
             assertThat(paymentFeeLinkRepository.findByPaymentReference(serviceRequest.getPaymentReference())
                 .orElseThrow().isCancelled()).isFalse();
-            verify(accountService).retrieve(accountNumber);
+
+            ArgumentCaptor<PaymentAccountRequest> liberataRequest = ArgumentCaptor.forClass(PaymentAccountRequest.class);
+            verify(liberataRealTimeAPI).payByAccount(liberataRequest.capture());
+            assertThat(liberataRequest.getValue().getPaymentByAccountRequest()).satisfies(accountPayment -> {
+                assertThat(accountPayment.getPbaNumber()).isEqualTo(accountNumber);
+                assertThat(accountPayment.getPayment()).satisfies(payment -> {
+                    assertThat(payment.getGroupReference()).isEqualTo(serviceRequest.getPaymentReference());
+                    assertThat(payment.getPaymentReference()).isEqualTo(paymentReference);
+                    assertThat(payment.getAmount()).isEqualTo("10.00");
+                    assertThat(payment.getCurrency()).isEqualTo("GBP");
+                    assertThat(payment.getCcdCaseNumber()).isEqualTo(serviceRequest.getCcdCaseNumber());
+                    assertThat(payment.getFee()).singleElement().satisfies(sentFee -> {
+                        assertThat(sentFee.getId()).isEqualTo(serviceRequest.getFees().getFirst().getId());
+                        assertThat(sentFee.getCode()).isEqualTo("FEE0001");
+                        assertThat(sentFee.getCalculatedAmount()).isEqualTo("10.00");
+                    });
+                });
+            });
+
             assertThat(callbackClients.constructed()).hasSize(1);
             verify(callbackClients.constructed().getFirst()).send(any());
         }
@@ -446,7 +490,7 @@ public class ServiceRequestComponentTest {
         assertThat(jdbcTemplate.queryForObject(
             "select count(*) from payment where payment_link_id = ?", Integer.class, unchanged.getId()))
             .isZero();
-        verifyNoInteractions(accountService);
+        verifyNoInteractions(liberataRealTimeAPI);
     }
 
     /**

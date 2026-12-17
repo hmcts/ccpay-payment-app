@@ -55,6 +55,7 @@ import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestCancelDto;
 import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestDto;
 import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestPaymentDto;
 import uk.gov.hmcts.payment.api.exception.InvalidServiceRequestCancellationException;
+import uk.gov.hmcts.payment.api.exception.IACServiceException;
 import uk.gov.hmcts.payment.api.exception.LiberataServiceTimeoutException;
 import uk.gov.hmcts.payment.api.exceptions.ServiceRequestCancellationException;
 import uk.gov.hmcts.payment.api.exceptions.PaymentServiceNotFoundException;
@@ -259,6 +260,10 @@ public class ServiceRequestController {
             LOG.error("PBA-CID={}, serviceRequestReference={}, Exception from Liberata for PBA payment {}", idempotencyKey, serviceRequestReference, liberataServiceTimeoutException);
             responseEntity = new ResponseEntity<>(liberataServiceTimeoutException.getMessage(), HttpStatus.GATEWAY_TIMEOUT);
             responseJson = liberataServiceTimeoutException.getMessage();
+        } catch (IACServiceException iACServiceException) {
+            LOG.error("PBA-CID={}, serviceRequestReference={}, Exception from IAC  for PBA payment {}", idempotencyKey, serviceRequestReference, iACServiceException);
+            responseEntity = new ResponseEntity<>(iACServiceException.getMessage(), HttpStatus.BAD_REQUEST);
+            responseJson = iACServiceException.getMessage();
         } catch (ServiceRequestCancellationException ex) {
             LOG.error("PBA-CID={}, serviceRequestReference={}, ServiceRequestCancellationException: {}", idempotencyKey, serviceRequestReference, ex.getMessage());
             responseEntity = new ResponseEntity<>(ex.getMessage(), HttpStatus.CONFLICT);
