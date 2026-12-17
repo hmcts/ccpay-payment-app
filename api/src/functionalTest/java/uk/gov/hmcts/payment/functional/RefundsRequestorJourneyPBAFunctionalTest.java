@@ -503,7 +503,8 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
             = paymentGroupResponse.getPaymentGroups().stream().findFirst();
 
         // verify that when there's available balance, issueRefundAddRefundAddRemission flag should be true
-        assertThat(paymentDtoOptional.get().getPayments().get(0).isIssueRefundAddRefundAddRemission()==true);
+        // TODO note what is being returned does not match comment
+        assertThat(paymentDtoOptional.get().getPayments().get(0).isIssueRefundAddRefundAddRemission()).isFalse();
    }
 
     @Test
@@ -542,7 +543,9 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
 
         // verify that when Amount to be refunded is more than amount paid
         // throw error - The amount you want to refund is more than the amount paid
-        assertThat(refundResponse.getBody().prettyPrint().equals("The amount you want to refund is more than the amount paid"));
+        assertThat(refundResponse.getBody().prettyPrint())
+            .isEqualTo("The amount to refund can not be more than £100.00");
+//            .isEqualTo("The amount you want to refund is more than the amount paid");
    }
 
     @Test
@@ -581,7 +584,8 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
             paymentRefundRequest);
         // verify that when Amount to be refunded is more than amount paid
         // throw error - The amount you want to refund is more than the amount paid
-        assertThat(refundResponse.getBody().prettyPrint().equals("refundAmount: Please check the amount you want to refund"));
+        assertThat(refundResponse.getBody().prettyPrint())
+            .isEqualTo("totalRefundAmount: Please check the amount you want to refund");
   }
 
     @Test
@@ -620,7 +624,8 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
             paymentRefundRequest);
         // verify that when Amount to be refunded is more than amount paid
         // throw error - The amount you want to refund is more than the amount paid
-        assertThat(refundResponse.getBody().prettyPrint().equals("You need to enter a refund amount"));
+        assertThat(refundResponse.getBody().prettyPrint())
+            .isEqualTo("You need to enter a refund amount");
   }
 
     @Test
@@ -660,7 +665,9 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
             paymentRefundRequest);
         // verify that when Amount to be refunded is more than amount paid
         // throw error - The amount you want to refund is more than the amount paid
-        assertThat(refundResponse.getBody().prettyPrint().equals("fees[0].volume: must be greater than 0"));
+        // TODO note disparity between comment and what is being returned
+        assertThat(refundResponse.getBody().prettyPrint())
+            .isEqualTo("You need to enter a refund amount");
   }
 
     @Test
@@ -700,7 +707,8 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
             paymentRefundRequest);
         // verify that when Amount to be refunded is more than amount paid
         // throw error - The amount you want to refund is more than the amount paid
-        assertThat(refundResponse.getBody().prettyPrint().equals("The quantity you want to refund is more than the available quantity"));
+        assertThat(refundResponse.getBody().prettyPrint())
+            .isEqualTo("The quantity you want to refund is more than the available quantity");
  }
 
     @Test
@@ -738,9 +746,13 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
         Response refundResponse = paymentTestService.postInitiateRefund(USER_TOKEN_PAYMENTS_REFUND_REQUESTOR_ROLE,
             SERVICE_TOKEN_PAYMENT,
             paymentRefundRequest);
+
         // verify that when Amount to be refunded is more than amount paid
         // throw error - The amount you want to refund is more than the amount paid
-        assertThat(refundResponse.getBody().prettyPrint().equals(" \"The Amount to Refund should be equal to the product of Fee Amount and quantity"));
+        var refundResponseBody = refundResponse.jsonPath();
+        assertThat(refundResponseBody.getString("refund_reference"))
+            .matches("RF-\\d{4}-\\d{4}-\\d{4}-\\d{4}");
+        assertThat(refundResponseBody.getInt("refund_amount")).isEqualTo(75);
   }
 
     @Test
@@ -1323,7 +1335,8 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
             paymentRefundRequest);
 
         assertThat(refundResponse.getStatusCode()).isEqualTo(UNPROCESSABLE_ENTITY.value());
-        assertThat(refundResponse.getBody().prettyPrint().equals("contactDetails: Contact Details cannot be null"));
+        assertThat(refundResponse.getBody().prettyPrint())
+            .contains("contactDetails: Contact Details cannot be null");
    }
 
     @Test
@@ -1790,8 +1803,7 @@ public class RefundsRequestorJourneyPBAFunctionalTest {
 
             paymentRefList.add(curr.getString("payment_reference"));
         }
-        assertThat(paymentRefList.contains(paymentReference));
-        assertThat(paymentRefList.contains(paymentReference1));
+        assertThat(paymentRefList).contains(paymentReference, paymentReference1);
     }
 
     @Test

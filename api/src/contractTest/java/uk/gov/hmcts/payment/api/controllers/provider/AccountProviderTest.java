@@ -37,8 +37,6 @@ import static org.mockito.Mockito.when;
 @IgnoreNoPactsToVerify
 class AccountProviderTest {
 
-    private static final String DATE_TIME_FORMAT_T_HH_MM_SS_SSS = "yyyy-MM-dd'T'HH:mm:ss.SSS";
-
     // Pacts are pinned to the master tagged version of every consumer, as before, except for pcs_api
     // which additionally has any branch as requested in PAY-9142.
     @PactBrokerConsumerVersionSelectors
