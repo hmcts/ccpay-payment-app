@@ -223,7 +223,7 @@ dependencies {
     // Keeping the classpath lean avoids resolving unnecessary modules in restricted CI networks.
     functionalTestImplementation group: 'io.rest-assured', name: 'xml-path'
     functionalTestImplementation group: 'io.rest-assured', name: 'json-path'
-    functionalTestImplementation group: 'org.awaitility', name: 'awaitility', version: '4.3.0'
+    functionalTestImplementation group: 'org.awaitility', name: 'awaitility', version: '4.4.1'
     pitest 'org.pitest:pitest-junit5-plugin:1.2.3'
 }
 
