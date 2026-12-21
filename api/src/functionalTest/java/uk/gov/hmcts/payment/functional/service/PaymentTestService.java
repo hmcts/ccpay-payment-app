@@ -309,6 +309,12 @@ public class PaymentTestService {
             .get("/payment-failures/failure-report");
     }
 
+    public Response getPaymentGroupDetails(String userToken, String serviceToken, String paymentGroupReference) {
+        return givenWithAuthHeaders(userToken, serviceToken)
+            .when()
+            .get("/payment-groups/{payment-group-reference}", paymentGroupReference);
+    }
+
     public String getReportDate(Date date) {
         java.time.format.DateTimeFormatter reportNameDateFormat = java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy");
         return date == null ? null : java.time.LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault()).format(reportNameDateFormat);

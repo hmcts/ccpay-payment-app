@@ -1,12 +1,12 @@
 package uk.gov.hmcts.payment.functional.service;
 
 
-import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import net.serenitybdd.rest.SerenityRest;
 import uk.gov.hmcts.payment.api.dto.OnlineCardPaymentRequest;
+import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestCancelDto;
 import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestDto;
 import uk.gov.hmcts.payment.api.dto.servicerequest.ServiceRequestPaymentDto;
 
@@ -71,6 +71,25 @@ public class ServiceRequestTestService {
             .contentType(ContentType.JSON)
             .when()
             .get("/card-payments/{internal-reference}/status", internalReference);
+    }
+
+    public Response manualCancelServiceRequest(final String userToken,
+                                               final String serviceToken,
+                                               final String serviceRequestReference,
+                                               final ServiceRequestCancelDto serviceRequestCancelDto) {
+        return givenWithAuthHeaders(userToken, serviceToken)
+            .contentType(ContentType.JSON)
+            .body(serviceRequestCancelDto)
+            .when()
+            .post("/service-request/{service-request-reference}/cancel", serviceRequestReference);
+    }
+
+    public Response autoCancelServiceRequest(final String serviceToken,
+                                             final String serviceRequestReference) {
+        return givenWithServiceHeaders(serviceToken)
+            .contentType(ContentType.JSON)
+            .when()
+            .post("/service-request/{service-request-reference}/cancel", serviceRequestReference);
     }
 
     public RequestSpecification givenWithAuthHeaders(String userToken, String serviceToken) {
