@@ -106,6 +106,8 @@ java:
           alias: service.request.email.to
         - name: gov-pay-keys-pcs
           alias: gov.pay.auth.key.pcs_api
+        - name: gov-pay-keys-pt
+          alias: gov.pay.auth.key.pt_api
         - name: pba-pcs-payments-email-to
           alias: pba.pcs.payments.email.to
         - name: liberata-api-realtime-user
