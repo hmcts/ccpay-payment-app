@@ -20,7 +20,7 @@ import uk.gov.hmcts.payment.functional.service.PaymentTestService;
 import java.text.SimpleDateFormat;
 import java.util.HashSet;
 
-import static org.assertj.core.api.Java6Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.OK;

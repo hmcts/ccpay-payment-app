@@ -7,7 +7,6 @@ import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import uk.gov.hmcts.payment.functional.dsl.PaymentsTestDsl;
-import java.io.IOException;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @RunWith(SpringIntegrationSerenityRunner.class)
@@ -19,7 +18,7 @@ public class BuildInfoIntegrationTest {
 
 
     @Test
-    public void assertBuildInfoShouldBePresent() throws IOException, NoSuchFieldException {
+    public void assertBuildInfoShouldBePresent() {
         scenario.given()
             .when().getBuildInfo()
             .then().got(JsonNode.class, response -> {
