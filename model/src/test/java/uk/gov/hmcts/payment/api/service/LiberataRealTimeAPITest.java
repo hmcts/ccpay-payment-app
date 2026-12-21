@@ -2,7 +2,6 @@ package uk.gov.hmcts.payment.api.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -12,8 +11,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.junit4.SpringRunner;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -37,11 +34,11 @@ import java.time.Instant;
 import java.util.Date;
 
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -50,9 +47,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@RunWith(SpringRunner.class)
-@TestPropertySource("classpath:application-test.properties")
-public class LiberataRealTimeAPITest {
+class LiberataRealTimeAPITest {
 
     @Mock
     private RestTemplate liberataRestTemplate;
@@ -69,7 +64,7 @@ public class LiberataRealTimeAPITest {
     private LiberataIdentityResponse liberataIdentityResponse;
 
     @BeforeEach
-    public void setUp() throws Exception {
+    void setUp() {
         MockitoAnnotations.openMocks(this);
         ReflectionTestUtils.setField(
             liberataIdentity,
@@ -87,7 +82,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldReturnValidTokenWhenLiberataRespondsSuccessfully() {
+    void shouldReturnValidTokenWhenLiberataRespondsSuccessfully() {
         ResponseEntity<LiberataIdentityResponse> responseEntity = ResponseEntity.ok(liberataIdentityResponse);
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
             .thenReturn(responseEntity);
@@ -105,7 +100,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldThrowLiberataIdentityExceptionWhenRestTemplateFails() {
+    void shouldThrowLiberataIdentityExceptionWhenRestTemplateFails() {
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
             .thenThrow(new RuntimeException("rest failure"));
 
@@ -122,7 +117,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldThrowLiberataIdentityExceptionWhenMapperFails() {
+    void shouldThrowLiberataIdentityExceptionWhenMapperFails() {
         // return a valid response from REST call
         ResponseEntity<LiberataIdentityResponse> responseEntity = ResponseEntity.ok(new LiberataIdentityResponse());
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
@@ -144,7 +139,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldReturnValidTokenWhenRefreshTokenCalledAndLiberataRespondsSuccessfully() {
+    void shouldReturnValidTokenWhenRefreshTokenCalledAndLiberataRespondsSuccessfully() {
         ResponseEntity<LiberataIdentityResponse> responseEntity = ResponseEntity.ok(liberataIdentityResponse);
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
             .thenReturn(responseEntity);
@@ -161,7 +156,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldThrowLiberataIdentityExceptionWhenRefreshTokenRestTemplateFails() {
+    void shouldThrowLiberataIdentityExceptionWhenRefreshTokenRestTemplateFails() {
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
             .thenThrow(new RuntimeException("rest failure"));
 
@@ -178,7 +173,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldThrowLiberataIdentityExceptionWhenRefreshTokenMapperFails() {
+    void shouldThrowLiberataIdentityExceptionWhenRefreshTokenMapperFails() {
         ResponseEntity<LiberataIdentityResponse> responseEntity = ResponseEntity.ok(liberataIdentityResponse);
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
             .thenReturn(responseEntity);
@@ -198,7 +193,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldReturnValidTokenWhenNotExpiredAndNotCallLiberata() {
+    void shouldReturnValidTokenWhenNotExpiredAndNotCallLiberata() {
         // prepare a cached token that is not expired
         TokenResponse cached = new TokenResponse("cached-token", 100000L, System.currentTimeMillis());
         ReflectionTestUtils.setField(liberataIdentity, "cachedToken", cached);
@@ -211,7 +206,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldRefreshWhenCachedTokenIsExpired() {
+    void shouldRefreshWhenCachedTokenIsExpired() {
         // prepare a cached token that is expired
         // createdAt 5 seconds ago, expiresIn 1 second -> expired now
         TokenResponse expired = new TokenResponse("expired-token", 1000L, System.currentTimeMillis() - 5000L);
@@ -233,7 +228,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldUseCachedTokenWhenPresentAndNotExpired_onGetValidToken() {
+    void shouldUseCachedTokenWhenPresentAndNotExpired_onGetValidToken() {
         TokenResponse cached = new TokenResponse("cached-token-2", 60000L, System.currentTimeMillis());
         ReflectionTestUtils.setField(liberataIdentity, "cachedToken", cached);
 
@@ -246,7 +241,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldReturnAccountDetailsWhenLiberataRespondsSuccessfully() {
+    void shouldReturnAccountDetailsWhenLiberataRespondsSuccessfully() {
         LiberataAccountResponse liberataAccountResponse = new LiberataAccountResponse("200", null);
         AccountDto accountDto = AccountDto.accountDtoWith()
             .accountNumber("PBA1234567")
@@ -272,7 +267,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldSendBearerTokenWhenFetchingAccountDetails() {
+    void shouldSendBearerTokenWhenFetchingAccountDetails() {
         LiberataAccountResponse liberataAccountResponse = new LiberataAccountResponse("200", null);
         AccountDto accountDto = AccountDto.accountDtoWith().accountNumber("PBA1234567").build();
         ArgumentCaptor<HttpEntity<?>> requestCaptor = ArgumentCaptor.forClass(HttpEntity.class);
@@ -292,7 +287,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldThrowLiberataIdentityExceptionWhenAccountDetailsRestTemplateFails() {
+    void shouldThrowLiberataIdentityExceptionWhenAccountDetailsRestTemplateFails() {
         when(liberataRestTemplate.exchange(
             anyString(),
             eq(HttpMethod.GET),
@@ -311,7 +306,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldThrowLiberataIdentityExceptionWhenAccountDetailsMapperFails() {
+    void shouldThrowLiberataIdentityExceptionWhenAccountDetailsMapperFails() {
         LiberataAccountResponse liberataAccountResponse = new LiberataAccountResponse("200", null);
         when(liberataRestTemplate.exchange(
             anyString(),
@@ -334,7 +329,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldPropagateNotFoundWhenAccountDoesNotExist() {
+    void shouldPropagateNotFoundWhenAccountDoesNotExist() {
         when(liberataRestTemplate.exchange(
             anyString(),
             eq(HttpMethod.GET),
@@ -353,7 +348,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldRefreshTokenAndRetryOnceWhenAccountRequestIsUnauthorized() {
+    void shouldRefreshTokenAndRetryOnceWhenAccountRequestIsUnauthorized() {
         LiberataAccountResponse liberataAccountResponse = new LiberataAccountResponse("200", null);
         AccountDto accountDto = AccountDto.accountDtoWith().accountNumber("PBA1234567").build();
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
@@ -379,7 +374,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldThrowLiberataIdentityExceptionWhenAccountRequestRemainsUnauthorizedAfterRefresh() {
+    void shouldThrowLiberataIdentityExceptionWhenAccountRequestRemainsUnauthorizedAfterRefresh() {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
@@ -405,7 +400,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldPropagateNotFoundWhenRetryAfterRefreshIsNotFound() {
+    void shouldPropagateNotFoundWhenRetryAfterRefreshIsNotFound() {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
@@ -429,7 +424,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldPropagateResourceAccessExceptionWhenAccountRequestTimesOut() {
+    void shouldPropagateResourceAccessExceptionWhenAccountRequestTimesOut() {
         when(liberataRestTemplate.exchange(
             anyString(),
             eq(HttpMethod.GET),
@@ -448,7 +443,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldPropagateResourceAccessExceptionWhenRetryAfterRefreshTimesOut() {
+    void shouldPropagateResourceAccessExceptionWhenRetryAfterRefreshTimesOut() {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
@@ -472,7 +467,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void shouldPropagateLiberataIdentityExceptionWhenRetryAfterRefreshFailsWithIdentityException() {
+    void shouldPropagateLiberataIdentityExceptionWhenRetryAfterRefreshFailsWithIdentityException() {
         TokenResponse refreshedToken = new TokenResponse("refreshed-token", 1000000L, System.currentTimeMillis());
 
         when(liberataRestTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LiberataIdentityResponse.class)))
@@ -518,7 +513,7 @@ public class LiberataRealTimeAPITest {
     // ==================== Tests for payByAccount Methods ====================
 
     @Test
-    public void payByAccountShouldReturnSuccessWhenLiberataRespondsSuccessfully() {
+    void payByAccountShouldReturnSuccessWhenLiberataRespondsSuccessfully() {
         PaymentByAccountRequest paymentByAccountRequest = new PaymentByAccountRequest();
         PaymentAccountRequest paymentAccountRequest = PaymentAccountRequest.paymentAccountRequestWith()
             .paymentByAccountRequest(paymentByAccountRequest)
@@ -553,7 +548,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void payByAccountShouldIncludeBearerTokenInAuthorizationHeader() {
+    void payByAccountShouldIncludeBearerTokenInAuthorizationHeader() {
         PaymentByAccountRequest paymentByAccountRequest = new PaymentByAccountRequest();
         PaymentAccountRequest paymentAccountRequest = PaymentAccountRequest.paymentAccountRequestWith()
             .paymentByAccountRequest(paymentByAccountRequest)
@@ -583,7 +578,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void payByAccountShouldRefreshTokenAndRetryOnceWhenUnauthorized() {
+    void payByAccountShouldRefreshTokenAndRetryOnceWhenUnauthorized() {
         PaymentByAccountRequest paymentByAccountRequest = new PaymentByAccountRequest();
         PaymentAccountRequest paymentAccountRequest = PaymentAccountRequest.paymentAccountRequestWith()
             .paymentByAccountRequest(paymentByAccountRequest)
@@ -622,7 +617,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void payByAccountShouldNotRetryWhenUnauthorizedAfterTokenRefresh() {
+    void payByAccountShouldNotRetryWhenUnauthorizedAfterTokenRefresh() {
         PaymentByAccountRequest paymentByAccountRequest = new PaymentByAccountRequest();
         PaymentAccountRequest paymentAccountRequest = PaymentAccountRequest.paymentAccountRequestWith()
             .paymentByAccountRequest(paymentByAccountRequest)
@@ -675,7 +670,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void payByAccountShouldHandleNonUnauthorizedErrors() {
+    void payByAccountShouldHandleNonUnauthorizedErrors() {
         PaymentByAccountRequest paymentByAccountRequest = new PaymentByAccountRequest();
         PaymentAccountRequest paymentAccountRequest = PaymentAccountRequest.paymentAccountRequestWith()
             .paymentByAccountRequest(paymentByAccountRequest)
@@ -717,7 +712,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void payByAccountShouldThrowLiberataIdentityExceptionOnUnexpectedError() {
+    void payByAccountShouldThrowLiberataIdentityExceptionOnUnexpectedError() {
         PaymentByAccountRequest paymentByAccountRequest = new PaymentByAccountRequest();
         PaymentAccountRequest paymentAccountRequest = PaymentAccountRequest.paymentAccountRequestWith()
             .paymentByAccountRequest(paymentByAccountRequest)
@@ -745,7 +740,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void payByAccountPublicMethodShouldCallPrivateMethodWithFalseFlag() {
+    void payByAccountPublicMethodShouldCallPrivateMethodWithFalseFlag() {
         PaymentByAccountRequest paymentByAccountRequest = new PaymentByAccountRequest();
         PaymentAccountRequest paymentAccountRequest = PaymentAccountRequest.paymentAccountRequestWith()
             .paymentByAccountRequest(paymentByAccountRequest)
@@ -781,7 +776,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void payByAccountShouldOnlyDoOneRecursiveCallOnUnauthorized() {
+    void payByAccountShouldOnlyDoOneRecursiveCallOnUnauthorized() {
         PaymentByAccountRequest paymentByAccountRequest = new PaymentByAccountRequest();
         PaymentAccountRequest paymentAccountRequest = PaymentAccountRequest.paymentAccountRequestWith()
             .paymentByAccountRequest(paymentByAccountRequest)
@@ -819,7 +814,7 @@ public class LiberataRealTimeAPITest {
     }
 
     @Test
-    public void payByAccountShouldReturnErrorResponseFromLiberata() {
+    void payByAccountShouldReturnErrorResponseFromLiberata() {
         PaymentByAccountRequest paymentByAccountRequest = new PaymentByAccountRequest();
         PaymentAccountRequest paymentAccountRequest = PaymentAccountRequest.paymentAccountRequestWith()
             .paymentByAccountRequest(paymentByAccountRequest)
