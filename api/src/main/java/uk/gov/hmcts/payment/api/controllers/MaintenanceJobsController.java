@@ -1,7 +1,6 @@
 package uk.gov.hmcts.payment.api.controllers;
 
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
-
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -16,6 +15,7 @@ import uk.gov.hmcts.payment.api.model.PaymentFeeLink;
 import uk.gov.hmcts.payment.api.service.DelegatingPaymentService;
 import uk.gov.hmcts.payment.api.service.FeePayApportionService;
 import uk.gov.hmcts.payment.api.service.PaymentService;
+import uk.gov.hmcts.payment.api.service.TelephonyCallbackAlertService;
 import uk.gov.hmcts.payment.api.servicebus.TopicClientProxy;
 import uk.gov.hmcts.payment.api.util.ReferenceUtil;
 
@@ -33,6 +33,8 @@ public class MaintenanceJobsController {
 
     private final FeePayApportionService feePayApportionService;
 
+    private final TelephonyCallbackAlertService telephonyCallbackAlertService;
+
     @Autowired
     private ReferenceUtil referenceUtil;
 
@@ -42,10 +44,12 @@ public class MaintenanceJobsController {
     @Autowired
     public MaintenanceJobsController(PaymentService<PaymentFeeLink, String> paymentService,
                                      DelegatingPaymentService<PaymentFeeLink, String> delegatingPaymentService,
-                                     FeePayApportionService feePayApportionService) {
+                                     FeePayApportionService feePayApportionService,
+                                     TelephonyCallbackAlertService telephonyCallbackAlertService) {
         this.paymentService = paymentService;
         this.delegatingPaymentService = delegatingPaymentService;
         this.feePayApportionService = feePayApportionService;
+        this.telephonyCallbackAlertService = telephonyCallbackAlertService;
     }
 
     @Operation(summary = "Update payment status", description = "Updates the payment status on all gov pay pending card payments")
@@ -59,10 +63,10 @@ public class MaintenanceJobsController {
         List<Reference> referenceList = paymentService.listInitiatedStatusPaymentsReferences();
 
         LOG.warn("Found {} references that require an status update and the payment reference list is : {}",
-                referenceList.size(), referenceList);
+            referenceList.size(), referenceList);
 
         /* We ask the topic client proxy to keep the reuse the connection to the service bus for the whole batch */
-        if(topicClientProxy != null && !referenceList.isEmpty()) {
+        if (topicClientProxy != null && !referenceList.isEmpty()) {
             topicClientProxy.setKeepClientAlive(true);
         }
 
@@ -80,9 +84,20 @@ public class MaintenanceJobsController {
 
         LOG.warn("{} payment references were successfully updated", count);
 
-        if(topicClientProxy != null) {
+        if (topicClientProxy != null) {
             topicClientProxy.setKeepClientAlive(false);
             topicClientProxy.close();
         }
+    }
+
+    @Operation(summary = "Check telephony callbacks",
+        description = "Alerts when telephony payments indicate that callbacks may have stopped")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Check completed")
+    })
+    @RateLimiter(name = "default-rate-limiter")
+    @PatchMapping(value = "/jobs/telephony-callback-check")
+    public void checkTelephonyCallbacks() {
+        telephonyCallbackAlertService.checkForMissingCallbacks();
     }
 }

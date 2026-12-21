@@ -1,15 +1,14 @@
 package uk.gov.hmcts.payment.api.model;
 
+import jakarta.persistence.Tuple;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
-import uk.gov.hmcts.payment.api.dto.DuplicatePaymentDto;
 import uk.gov.hmcts.payment.api.dto.Reference;
 
-import jakarta.persistence.Tuple;
 import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
@@ -24,8 +23,8 @@ public interface Payment2Repository extends CrudRepository<Payment, Integer>, Jp
     Optional<Payment> findByReference(String reference);
 
     List<Reference> findReferencesByPaymentProviderAndPaymentStatusNotInAndDateCreatedLessThan(
-            PaymentProvider paymentProvider, List<PaymentStatus> paymentStatuses, Date targetTime,
-            Sort dateCreated);
+        PaymentProvider paymentProvider, List<PaymentStatus> paymentStatuses, Date targetTime,
+        Sort dateCreated);
 
     Optional<List<Payment>> findAllByDateCreatedBetween(Date fromDate, Date toDate);
 
@@ -37,6 +36,12 @@ public interface Payment2Repository extends CrudRepository<Payment, Integer>, Jp
 
     Optional<Payment> findByInternalReference(String internalReference);
 
+    Optional<Payment> findFirstByPaymentChannelNameAndPaymentStatusNameNotOrderByDateCreatedDesc(
+        String paymentChannel, String paymentStatus);
+
+    Optional<Payment> findFirstByPaymentChannelNameAndPaymentStatusNameAndDateCreatedAfterAndDateCreatedBeforeOrderByDateCreatedAsc(
+        String paymentChannel, String paymentStatus, Date fromDate, Date toDate);
+
     long deleteByReference(String reference);
 
     List<Payment> findByReferenceIn(List<String> reference);
@@ -44,9 +49,9 @@ public interface Payment2Repository extends CrudRepository<Payment, Integer>, Jp
     List<Payment> findByDocumentControlNumberInAndPaymentMethod(List<String> dcn, PaymentMethod paymentMethod);
 
     @Modifying
-    @Query(value = "UPDATE payment SET date_updated = :rollbackdate where ccd_case_number = :ccdcasenumber",nativeQuery = true)
+    @Query(value = "UPDATE payment SET date_updated = :rollbackdate where ccd_case_number = :ccdcasenumber", nativeQuery = true)
     int updatePaymentUpdatedDateTime(@Param("rollbackdate") LocalDateTime rollbackDate,
-                                   @Param("ccdcasenumber") String ccdCaseNumber);
+                                     @Param("ccdcasenumber") String ccdCaseNumber);
 
     @Query(value = "SELECT max(date_updated),ccd_case_number,service_type,amount,payment_channel,payment_method,payment_link_id,COUNT(*) as count "
         + "FROM Payment "
@@ -62,7 +67,7 @@ public interface Payment2Repository extends CrudRepository<Payment, Integer>, Jp
         "FROM payment p " +
         "JOIN payment_fee_link pfl ON pfl.id = p.payment_link_id " +
         "JOIN fee f on f.payment_link_id = pfl.id " +
-        "WHERE p.date_created BETWEEN :fromDate AND :toDate AND p.payment_channel = :paymentChannel" , nativeQuery = true)
+        "WHERE p.date_created BETWEEN :fromDate AND :toDate AND p.payment_channel = :paymentChannel", nativeQuery = true)
     List<Tuple> findAllByDateCreatedBetweenAndPaymentChannel(
         @Param("fromDate") Date fromDate,
         @Param("toDate") Date toDate,
