@@ -1,0 +1,33 @@
+name: Publish OpenAPI specs
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  publish-openapi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Generate grouped OpenAPI specs
+        run: |
+          ./gradlew :payment-api:test \
+            --tests uk.gov.hmcts.payment.api.componenttests.SwaggerPublisher \
+            --rerun
+
+      - name: Publish Swagger groups
+        env:
+          GH_TOKEN: ${{ secrets.SWAGGER_PUBLISHER_API_TOKEN }}
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/hmcts/cnp-api-docs/master/bin/publish-swagger-docs-group-dockerless.sh > publish-swagger-docs.sh
+          sh ./publish-swagger-docs.sh payment-external-api payment2 reference-data

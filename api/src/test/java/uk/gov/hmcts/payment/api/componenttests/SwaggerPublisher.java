@@ -44,7 +44,7 @@ public class SwaggerPublisher {
 
     private void generateDocsForGroup(String groupName) throws Exception {
         byte[] specs = mvc.perform(
-                get("/v3/api-docs?group=" + groupName)
+                get("/v3/api-docs/{group}", groupName)
             )
             .andExpect(status().isOk())
             .andReturn()
