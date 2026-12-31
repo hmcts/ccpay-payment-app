@@ -54,16 +54,7 @@ public class RestTemplateConfiguration {
     }
     @Bean(name = "liberataRestTemplate")
     public RestTemplate liberataRestTemplate() {
-
-        HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory();
-
-        // Connection settings
-        requestFactory.setConnectionRequestTimeout(30000);
-        requestFactory.setConnectionRequestTimeout(30000);
-        requestFactory.setReadTimeout(30000);
-
-        RestTemplate restTemplate = new RestTemplate(new BufferingClientHttpRequestFactory(requestFactory));
-        return restTemplate;
+        return new RestTemplate(new HttpComponentsClientHttpRequestFactory());
     }
 
 
